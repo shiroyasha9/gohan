@@ -1,6 +1,6 @@
 # PRD: gohan, a Personal Claude Code-Driven Calorie Tracker
 
-Status: ready-for-agent
+Status: replaced by specs/gohan-v2.md (where they conflict)
 Date: 2026-07-04
 
 ## Glossary

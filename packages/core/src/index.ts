@@ -5,4 +5,6 @@ export * from "./loaders.ts";
 export * from "./measures.ts";
 export * from "./recompute.ts";
 export * from "./schemas.ts";
+export * from "./today.ts";
 export * from "./wake-day.ts";
+export * from "./weight.ts";

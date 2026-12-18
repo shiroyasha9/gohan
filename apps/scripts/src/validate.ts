@@ -5,8 +5,10 @@ import {
   dayFileSchema,
   dietChartSchema,
   foodsFileSchema,
+  labsFileSchema,
   measuresFileSchema,
   profileSchema,
+  targetsSchema,
 } from "@gohan/core";
 import { Glob } from "bun";
 
@@ -26,6 +28,12 @@ function schemaFor(path: string): Validator | null {
   if (path.includes("data/diet-chart/")) {
     return dietChartSchema;
   }
+  if (path.includes("data/targets/")) {
+    return targetsSchema;
+  }
+  if (path.includes("data/labs/")) {
+    return labsFileSchema;
+  }
   const name = basename(path);
   if (name === "foods.json") {
     return foodsFileSchema;
@@ -39,6 +47,24 @@ function schemaFor(path: string): Validator | null {
   return null;
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Dated files are found by name, so the name must match the date inside.
+function fileNameIssue(path: string, raw: unknown): string | null {
+  const name = basename(path, ".json");
+  if (!ISO_DATE.test(name)) {
+    return null;
+  }
+  const key =
+    path.includes("data/diet-chart/") || path.includes("data/targets/")
+      ? "effectiveFrom"
+      : "date";
+  const value = (raw as Record<string, unknown>)[key];
+  return value === name
+    ? null
+    : `${path}:\n  ${key}: ${String(value)} does not match the file name`;
+}
+
 async function validate(path: string): Promise<string | null> {
   const schema = schemaFor(path);
   if (!schema) {
@@ -47,7 +73,7 @@ async function validate(path: string): Promise<string | null> {
   const raw = JSON.parse(await readFile(path, "utf8"));
   const result = schema.safeParse(raw);
   if (result.success) {
-    return null;
+    return fileNameIssue(path, raw);
   }
   return `${path}:\n${result.error.issues
     .map((i) => `  ${i.path.join(".") || "(root)"}: ${i.message}`)
@@ -60,6 +86,8 @@ const paths = args.length
   : [
       ...new Glob("data/days/**/*.json").scanSync("."),
       ...new Glob("data/diet-chart/*.json").scanSync("."),
+      ...new Glob("data/targets/*.json").scanSync("."),
+      ...new Glob("data/labs/*.json").scanSync("."),
       ...["data/foods.json", "data/measures.json", "data/profile.json"].filter(
         (p) => existsSync(p)
       ),

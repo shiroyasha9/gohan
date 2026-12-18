@@ -7,6 +7,8 @@ import type {
   FoodEntry,
   Profile,
 } from "./schemas.ts";
+import { datesBetween } from "./wake-day.ts";
+import { round2, type WeightAnalysis, weightAnalysis } from "./weight.ts";
 
 export interface DashboardWindow {
   from: string;
@@ -84,20 +86,6 @@ export interface DashboardData {
   to: string;
 }
 
-function shiftDate(date: string, delta: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + delta);
-  return d.toISOString().slice(0, 10);
-}
-
-function datesBetween(from: string, to: string): string[] {
-  const dates: string[] = [];
-  for (let date = from; date <= to; date = shiftDate(date, 1)) {
-    dates.push(date);
-  }
-  return dates;
-}
-
 function dayEntry(date: string, day: DayFile | undefined): DashboardDayEntry {
   if (!day || day.meals.length === 0) {
     return {
@@ -151,65 +139,8 @@ function dayEntry(date: string, day: DayFile | undefined): DashboardDayEntry {
   };
 }
 
-const EMA_ALPHA = 0.1;
 const KCAL_PER_KG = 7700;
 const MIN_PAIRED_DAYS = 14;
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
-
-interface WeightAnalysis {
-  changeRateKgPerWeek: number | null;
-  trend: Array<{ date: string; kg: number }>;
-  trendRaw: number[];
-}
-
-function weightAnalysis(series: DashboardDayEntry[]): WeightAnalysis {
-  const weighIns = series.flatMap((d, i) =>
-    d.weightKg === null ? [] : [{ index: i, kg: d.weightKg }]
-  );
-  const first = weighIns[0];
-  const last = weighIns.at(-1);
-  if (!(first && last)) {
-    return { trend: [], trendRaw: [], changeRateKgPerWeek: null };
-  }
-
-  const interpolated: number[] = [];
-  for (let w = 0; w < weighIns.length - 1; w++) {
-    const a = weighIns[w];
-    const b = weighIns[w + 1];
-    if (!(a && b)) {
-      continue;
-    }
-    const span = b.index - a.index;
-    for (let i = 0; i < span; i++) {
-      interpolated.push(a.kg + ((b.kg - a.kg) * i) / span);
-    }
-  }
-  interpolated.push(last.kg);
-
-  const trendRaw: number[] = [];
-  for (const kg of interpolated) {
-    const prev = trendRaw.at(-1);
-    trendRaw.push(prev === undefined ? kg : prev + EMA_ALPHA * (kg - prev));
-  }
-
-  const trend = trendRaw.map((kg, i) => {
-    const entry = series[first.index + i];
-    return { date: entry?.date ?? "", kg: round2(kg) };
-  });
-
-  const spanDays = last.index - first.index;
-  const firstTrend = trendRaw[0];
-  const lastTrend = trendRaw.at(-1);
-  const changeRateKgPerWeek =
-    spanDays > 0 && firstTrend !== undefined && lastTrend !== undefined
-      ? round2(((lastTrend - firstTrend) / spanDays) * 7)
-      : null;
-
-  return { trend, trendRaw, changeRateKgPerWeek };
-}
 
 function backCalcTdee(
   series: DashboardDayEntry[],

@@ -1,6 +1,6 @@
 # PRD: Open-Sourcing gohan (Model A: Template, then Plugin)
 
-Status: ready-for-agent
+Status: replaced by specs/gohan-v2.md
 Date: 2026-07-04
 Depends on: `specs/gohan-prd.md` (the core system, built and live)
 

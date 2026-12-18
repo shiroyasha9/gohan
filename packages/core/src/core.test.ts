@@ -2,21 +2,30 @@ import { describe, expect, test } from "bun:test";
 import {
   adherenceStats,
   buildDashboardData,
+  buildToday,
   chartForDate,
+  currentWakeDay,
   type DayFile,
   type DietChart,
   dayFileRelativePath,
   dayFileSchema,
   dayTotals,
   deriveEnvelope,
+  dietChartSchema,
   type FoodEntry,
+  foodEntrySchema,
+  labsFileSchema,
   type Measure,
   type Profile,
   profileSchema,
   recomputeDay,
   resolveGrams,
   scaleTo,
+  shiftDate,
   summarize,
+  type Targets,
+  targetsForDate,
+  targetsSchema,
   wakeDay,
 } from "./index.ts";
 
@@ -375,12 +384,6 @@ const baseProfile: Profile = {
   timezone: "Asia/Kolkata",
   wakeDayCutoffHour: 4,
 };
-
-function shiftDate(date: string, delta: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + delta);
-  return d.toISOString().slice(0, 10);
-}
 
 function simpleDay(
   date: string,
@@ -888,5 +891,361 @@ describe("scaleTo", () => {
       fiber: 0.5,
       micros: { iron_mg: 2 },
     });
+  });
+});
+
+describe("v2 data shapes", () => {
+  test("day file accepts photo items, metrics, completion and weigh-in time", () => {
+    const day = makeDay({
+      complete: true,
+      metrics: { steps: 6200, source: "manual" },
+      body: { weightKg: 112.4, time: "11:40" },
+    });
+    const item = must(must(day.meals[0]).items[0]);
+    item.photo = "data/photos/2026/12/2026-12-19-lunch-1.webp";
+    item.seen = "1 katori paneer tikka masala with visible oil";
+    expect(dayFileSchema.safeParse(day).success).toBe(true);
+  });
+
+  test("metrics need a known source", () => {
+    const day = makeDay({
+      metrics: {
+        steps: 6200,
+        source: "guess",
+      } as unknown as DayFile["metrics"],
+    });
+    expect(dayFileSchema.safeParse(day).success).toBe(false);
+  });
+
+  test("profile accepts allergies, diet preferences and medications", () => {
+    const parsed = profileSchema.safeParse({
+      timezone: "Asia/Kolkata",
+      allergies: ["peanut"],
+      dietPreferences: ["no eggs"],
+      medications: ["thyroid tablet, daily on waking"],
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  test("food entry accepts assumptions", () => {
+    expect(
+      foodEntrySchema.safeParse({ ...paneer, assumptions: ["2 tsp oil"] })
+        .success
+    ).toBe(true);
+  });
+
+  test("diet chart accepts gohan revisions and still takes old charts", () => {
+    const old: DietChart = {
+      effectiveFrom: "2026-06-24",
+      slots: [{ slot: "lunch", options: [{ id: "1", description: "dal" }] }],
+    };
+    expect(dietChartSchema.safeParse(old).success).toBe(true);
+    expect(
+      dietChartSchema.safeParse({
+        ...old,
+        effectiveFrom: "2026-12-19",
+        source: "gohan",
+        basedOn: "2026-06-24",
+        unresolvedOptions: ["lunch/1"],
+      }).success
+    ).toBe(true);
+    expect(
+      dietChartSchema.safeParse({ ...old, source: "internet" }).success
+    ).toBe(false);
+  });
+
+  test("targets file requires a reason and floor", () => {
+    const target = {
+      effectiveFrom: "2026-12-19",
+      source: "gohan",
+      kcal: 1800,
+      proteinG: 110,
+      floorKcal: 1500,
+      pacePctPerWeek: [0.75, 1],
+      stepsTarget: 6000,
+      reason: "gentle start",
+    };
+    expect(targetsSchema.safeParse(target).success).toBe(true);
+    const { reason: _reason, ...noReason } = target;
+    expect(targetsSchema.safeParse(noReason).success).toBe(false);
+  });
+
+  test("labs file takes numeric and text results", () => {
+    expect(
+      labsFileSchema.safeParse({
+        date: "2026-12-20",
+        lab: "Metropolis",
+        results: [
+          {
+            test: "HbA1c",
+            value: 6.1,
+            unit: "%",
+            refRange: "4.0-5.6",
+            flag: "high",
+          },
+          { test: "Urine ketones", value: "Negative", unit: "" },
+        ],
+      }).success
+    ).toBe(true);
+    expect(
+      labsFileSchema.safeParse({ date: "2026-12-20", results: [] }).success
+    ).toBe(false);
+  });
+});
+
+function makeTarget(overrides: Partial<Targets> = {}): Targets {
+  return {
+    effectiveFrom: "2026-12-19",
+    source: "gohan",
+    kcal: 1800,
+    proteinG: 110,
+    floorKcal: 1500,
+    reason: "starting target",
+    ...overrides,
+  };
+}
+
+describe("targetsForDate", () => {
+  const gohan = makeTarget();
+  const dietitian = makeTarget({
+    effectiveFrom: "2027-01-05",
+    source: "dietitian",
+    kcal: 1700,
+  });
+
+  test("picks the latest target effective on or before the date", () => {
+    expect(targetsForDate([dietitian, gohan], "2026-12-25")).toBe(gohan);
+    expect(targetsForDate([dietitian, gohan], "2027-01-05")).toBe(dietitian);
+  });
+
+  test("returns null before any target", () => {
+    expect(targetsForDate([gohan], "2026-12-18")).toBeNull();
+  });
+
+  test("dietitian wins over gohan on the same start date", () => {
+    const sameDay = makeTarget({ source: "dietitian", kcal: 1650 });
+    expect(targetsForDate([sameDay, gohan], "2026-12-20")).toBe(sameDay);
+    expect(targetsForDate([gohan, sameDay], "2026-12-20")).toBe(sameDay);
+  });
+});
+
+describe("currentWakeDay", () => {
+  test("01:30 IST still belongs to the previous wake-day", () => {
+    // 2026-12-19 01:30 IST is 2026-12-18 20:00 UTC
+    const now = new Date("2026-12-18T20:00:00Z");
+    expect(currentWakeDay("Asia/Kolkata", 4, now)).toBe("2026-12-18");
+  });
+
+  test("IST midnight and 03:59 stay on the previous wake-day, 04:00 starts a new one", () => {
+    expect(
+      currentWakeDay("Asia/Kolkata", 4, new Date("2026-12-18T18:30:00Z"))
+    ).toBe("2026-12-18");
+    expect(
+      currentWakeDay("Asia/Kolkata", 4, new Date("2026-12-18T22:29:00Z"))
+    ).toBe("2026-12-18");
+    expect(
+      currentWakeDay("Asia/Kolkata", 4, new Date("2026-12-18T22:30:00Z"))
+    ).toBe("2026-12-19");
+  });
+
+  test("11:30 IST is the same date", () => {
+    const now = new Date("2026-12-19T06:00:00Z");
+    expect(currentWakeDay("Asia/Kolkata", 4, now)).toBe("2026-12-19");
+  });
+});
+
+describe("buildToday", () => {
+  const chart: DietChart = {
+    effectiveFrom: "2026-12-19",
+    slots: [
+      { slot: "breakfast", options: [{ id: "1", description: "smoothie" }] },
+      { slot: "walk", options: [{ id: "1", description: "20-30 min walk" }] },
+      { slot: "lunch", options: [{ id: "1", description: "dal roti" }] },
+      { slot: "dinner", options: [{ id: "1", description: "roti sabzi" }] },
+    ],
+  };
+
+  function itemOf(kcal: number, confidence: "high" | "medium" | "low") {
+    return {
+      input: "x",
+      food: "x",
+      qty: { amount: 1, unit: "plate", grams: 100, basis: "estimate" as const },
+      nutrients: { kcal, protein: 10, carbs: 0, fat: 0, fiber: 0 },
+      source: "llm-estimate",
+      confidence,
+    };
+  }
+
+  const today: DayFile = {
+    date: "2026-12-19",
+    meals: [
+      {
+        slot: "breakfast",
+        time: "11:45",
+        adherence: "on-plan",
+        items: [itemOf(400, "high")],
+      },
+      {
+        slot: "lunch",
+        adherence: "variation",
+        items: [itemOf(500, "medium"), itemOf(140, "low")],
+      },
+    ],
+    activity: [{ type: "walk", durationMin: 25 }],
+    metrics: { steps: 4100, source: "manual" },
+  };
+
+  test("totals, per-meal ranges and what is left", () => {
+    const report = buildToday({
+      date: "2026-12-19",
+      days: [today],
+      charts: [chart],
+      targets: [makeTarget()],
+      labs: [],
+    });
+    expect(report.totals.kcal).toBe(1040);
+    expect(report.totals.protein).toBe(30);
+    expect(report.meals).toEqual([
+      {
+        slot: "breakfast",
+        time: "11:45",
+        kcal: 400,
+        kcalRange: { min: 360, max: 440 },
+        protein: 10,
+      },
+      {
+        slot: "lunch",
+        time: null,
+        kcal: 640,
+        // 500 ±20% plus 140 ±35%: 491 to 789
+        kcalRange: { min: 490, max: 790 },
+        protein: 20,
+      },
+    ]);
+    expect(report.left).toEqual({ kcal: 760, proteinG: 80 });
+    expect(report.target?.kcal).toBe(1800);
+    expect(report.steps).toBe(4100);
+    expect(report.complete).toBe(false);
+    expect(report.weekday).toBe("Saturday");
+  });
+
+  test("slots count as logged by meal or by activity", () => {
+    const report = buildToday({
+      date: "2026-12-19",
+      days: [today],
+      charts: [chart],
+      targets: [],
+      labs: [],
+    });
+    expect(report.slots).toEqual({
+      logged: ["breakfast", "walk", "lunch"],
+      missing: ["dinner"],
+    });
+    expect(report.left).toBeNull();
+  });
+
+  test("an unlogged day reports zeroes and every slot missing", () => {
+    const report = buildToday({
+      date: "2026-12-20",
+      days: [today],
+      charts: [chart],
+      targets: [makeTarget()],
+      labs: [],
+    });
+    expect(report.totals.kcal).toBe(0);
+    expect(report.meals).toEqual([]);
+    expect(report.left).toEqual({ kcal: 1800, proteinG: 110 });
+    expect(report.slots?.missing).toEqual([
+      "breakfast",
+      "walk",
+      "lunch",
+      "dinner",
+    ]);
+  });
+
+  test("no chart means no slot report", () => {
+    const report = buildToday({
+      date: "2026-12-19",
+      days: [today],
+      charts: [],
+      targets: [],
+      labs: [],
+    });
+    expect(report.slots).toBeNull();
+  });
+
+  test("weight shows the latest weigh-in, its trend and the 7-day change", () => {
+    const days = Array.from({ length: 10 }, (_, i) =>
+      simpleDay(shiftDate("2026-12-10", i), 1800, {
+        body: { weightKg: 113 - i * 0.1 },
+      })
+    );
+    const report = buildToday({
+      date: "2026-12-19",
+      days,
+      charts: [],
+      targets: [],
+      labs: [],
+    });
+    expect(report.weight?.latestKg).toBe(112.1);
+    expect(report.weight?.latestDate).toBe("2026-12-19");
+    // EMA lags a steady 0.1 kg/day fall, so the trend sits above the scale
+    expect(report.weight?.trendKg).toBe(112.7);
+    expect(report.weight?.trendChange7dKg).toBe(-0.3);
+  });
+
+  test("weight is null when the last weigh-in is outside the trend window", () => {
+    const report = buildToday({
+      date: "2026-12-19",
+      days: [simpleDay("2026-08-08", 1800, { body: { weightKg: 107.6 } })],
+      charts: [],
+      targets: [],
+      labs: [],
+    });
+    expect(report.weight).toBeNull();
+  });
+
+  test("a short weight history has no 7-day change", () => {
+    const report = buildToday({
+      date: "2026-12-19",
+      days: [simpleDay("2026-12-19", 1800, { body: { weightKg: 112.4 } })],
+      charts: [],
+      targets: [],
+      labs: [],
+    });
+    expect(report.weight).toEqual({
+      latestKg: 112.4,
+      latestDate: "2026-12-19",
+      trendKg: 112.4,
+      trendChange7dKg: null,
+    });
+  });
+
+  test("labs are due without a report in the last 90 days", () => {
+    const labs = (date: string) => [
+      { date, results: [{ test: "TSH", value: 2.1, unit: "mIU/L" }] },
+    ];
+    const run = (labDate: string | null) =>
+      buildToday({
+        date: "2026-12-21",
+        days: [],
+        charts: [],
+        targets: [],
+        labs: labDate ? labs(labDate) : [],
+      }).labs;
+    expect(run(null)).toEqual({ latestDate: null, due: true });
+    expect(run("2026-10-01")).toEqual({ latestDate: "2026-10-01", due: false });
+    expect(run("2026-09-01")).toEqual({ latestDate: "2026-09-01", due: true });
+  });
+
+  test("a finished day reports complete", () => {
+    const report = buildToday({
+      date: "2026-12-19",
+      days: [{ ...today, complete: true }],
+      charts: [],
+      targets: [],
+      labs: [],
+    });
+    expect(report.complete).toBe(true);
   });
 });

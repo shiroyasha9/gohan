@@ -7,10 +7,14 @@ import {
   dietChartSchema,
   type FoodsFile,
   foodsFileSchema,
+  type LabsFile,
+  labsFileSchema,
   type MeasuresFile,
   measuresFileSchema,
   type Profile,
   profileSchema,
+  type Targets,
+  targetsSchema,
 } from "./schemas.ts";
 
 async function loadJson<T>(
@@ -49,16 +53,30 @@ export function loadProfile(dataDir: string): Promise<Profile> {
   );
 }
 
-export async function loadDietCharts(dataDir: string): Promise<DietChart[]> {
-  const dir = join(dataDir, "diet-chart");
+async function loadJsonDir<T>(
+  dir: string,
+  parse: (raw: unknown) => T
+): Promise<T[]> {
   const files = (await readdir(dir).catch(() => [])).filter((f) =>
     f.endsWith(".json")
   );
-  return Promise.all(
-    files.map((f) =>
-      loadJson(join(dir, f), (raw) => dietChartSchema.parse(raw))
-    )
+  return Promise.all(files.map((f) => loadJson(join(dir, f), parse)));
+}
+
+export function loadDietCharts(dataDir: string): Promise<DietChart[]> {
+  return loadJsonDir(join(dataDir, "diet-chart"), (raw) =>
+    dietChartSchema.parse(raw)
   );
+}
+
+export function loadTargets(dataDir: string): Promise<Targets[]> {
+  return loadJsonDir(join(dataDir, "targets"), (raw) =>
+    targetsSchema.parse(raw)
+  );
+}
+
+export function loadLabs(dataDir: string): Promise<LabsFile[]> {
+  return loadJsonDir(join(dataDir, "labs"), (raw) => labsFileSchema.parse(raw));
 }
 
 export async function loadDaysInRange(

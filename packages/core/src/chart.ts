@@ -1,4 +1,4 @@
-import type { DietChart, FoodEntry } from "./schemas.ts";
+import type { DietChart, FoodEntry, Targets } from "./schemas.ts";
 
 export function chartForDate(
   charts: DietChart[],
@@ -7,6 +7,22 @@ export function chartForDate(
   const active = charts
     .filter((c) => c.effectiveFrom <= date)
     .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  return active.at(-1) ?? null;
+}
+
+// Latest effectiveFrom on or before the date. Two targets starting the same
+// day resolve to the dietitian's: gohan never overrides the dietitian.
+export function targetsForDate(
+  targets: Targets[],
+  date: string
+): Targets | null {
+  const rank = (t: Targets) => (t.source === "dietitian" ? 1 : 0);
+  const active = targets
+    .filter((t) => t.effectiveFrom <= date)
+    .sort(
+      (a, b) =>
+        a.effectiveFrom.localeCompare(b.effectiveFrom) || rank(a) - rank(b)
+    );
   return active.at(-1) ?? null;
 }
 

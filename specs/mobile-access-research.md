@@ -1,6 +1,6 @@
 # Research: Logging from the phone (Claude app)
 
-Status: findings, no decision yet
+Status: replaced by specs/gohan-v2.md
 Date: 2026-07-11
 Question: how can the owner log meals (text + photos), record weight, and get summaries from his phone, given gohan is a Claude Code plugin writing JSON to a private git repo?
 

@@ -1,6 +1,6 @@
 # PRD: gohan as a Claude Code Plugin (Stage 2)
 
-Status: ready-for-agent
+Status: replaced by specs/gohan-v2.md
 Date: 2026-07-04
 Depends on: `specs/gohan-prd.md` (core system), `specs/open-source-prd.md` (Stage 1, shipped)
 

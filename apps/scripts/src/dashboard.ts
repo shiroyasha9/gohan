@@ -1,20 +1,12 @@
 import {
   buildDashboardData,
+  currentWakeDay,
   loadDaysInRange,
   loadDietCharts,
   loadFoods,
   loadProfile,
+  shiftDate,
 } from "@gohan/core";
-
-function isoToday(timeZone: string): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone });
-}
-
-function shiftDays(date: string, delta: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + delta);
-  return d.toISOString().slice(0, 10);
-}
 
 const args = new Map<string, string>();
 for (let i = 2; i < process.argv.length; i += 2) {
@@ -26,8 +18,10 @@ for (let i = 2; i < process.argv.length; i += 2) {
 }
 
 const profile = await loadProfile("data");
-const to = args.get("to") ?? isoToday(profile.timezone);
-const from = args.get("from") ?? shiftDays(to, -29);
+// At 01:30 the day still being lived is yesterday's date.
+const today = currentWakeDay(profile.timezone, profile.wakeDayCutoffHour);
+const to = args.get("to") ?? today;
+const from = args.get("from") ?? shiftDate(to, -29);
 
 const days = await loadDaysInRange("data", from, to);
 const foods = await loadFoods("data").catch(() => ({ foods: [] }));
@@ -38,6 +32,4 @@ const data = buildDashboardData(days, charts, foods.foods, profile, {
   to,
 });
 
-console.log(
-  JSON.stringify({ ...data, generatedAt: isoToday(profile.timezone) }, null, 2)
-);
+console.log(JSON.stringify({ ...data, generatedAt: today }, null, 2));

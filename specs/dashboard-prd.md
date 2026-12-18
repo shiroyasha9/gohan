@@ -1,5 +1,7 @@
 # gohan dashboard — visual trends artifact
 
+Status: replaced by specs/gohan-v2.md
+
 ## Problem Statement
 
 I log meals, weight, workouts, and treatments into gohan every day, but the data lives as JSON day-files and text summaries. Numbers in chat answer "how was this week?", but they don't show trajectories: whether my weight trend is actually moving, whether my logged intake is consistent with that trend, where my cheats cluster, or whether my weekends quietly undo my weekdays. I have no way to *see* my data — and no third-party app is allowed to have it.

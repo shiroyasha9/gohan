@@ -1,6 +1,8 @@
 # Remote mode: gohan on claude.ai (phone + web)
 
-Status: shipped 2026-07-11. Depends on: `specs/plugin-prd.md`. Research trail: `specs/mobile-access-research.md`.
+Status: replaced by specs/gohan-v2.md
+
+Depends on: `specs/plugin-prd.md`. Research trail: `specs/mobile-access-research.md`.
 
 ## Architecture (proven live, zero infrastructure)
 
