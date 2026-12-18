@@ -17,7 +17,7 @@ So gohan changes from "counts only" to "counts and coaches", and from a Claude p
 
 ### Product
 
-- **Coach with guardrails.** gohan sets targets, adjusts them weekly from data, and suggests meals. The dietitian's chart and targets always win over gohan's. Never below the floor. Red flags (chest pain, fainting, blood in stool or vomit, rapid unexplained loss, signs of disordered eating) mean "see a doctor", not advice.
+- **Coach with guardrails.** gohan sets targets, adjusts them weekly from data, and suggests meals. The dietitian's chart and targets always win over gohan's. Never below the floor. Red flags (chest pain, fainting, blood in stool or vomit, rapid unexplained loss, signs of disordered eating) mean "see a doctor", not advice. Rapid loss is the trend weight falling faster than 1.5% of body weight a week over 14 days; the first 14 days of a diet are left out of that window (early loss is mostly water), and it needs at least 7 days after them.
 - **Starting target** (effective 2026-12-19, source gohan): 1,800 kcal, 110 g protein, floor 1,500 kcal, pace 0.75 to 1% of trend weight per week. The first 14 days after a target starts are not used to cut further, because early loss is mostly water.
 - **Weekly adjustment:** from about week 5 (the first Sunday whose 14-day window starts 14 days after the diet began; 2027-01-17 for the 2026-12-19 start), the Sunday review measures maintenance (see "Coach engine") and moves the target toward "maintenance minus the deficit that gives 0.75 to 1% a week", by at most 150 kcal per week, never under the floor.
 - **Interim chart** (effective 2026-12-19, source gohan, based on the dietitian's 2026-06-24 chart). Only these trims:
@@ -126,6 +126,10 @@ All shapes in `packages/core/src/schemas.ts`. Old files must still validate.
 - `fitbit-auth` runs once by hand; the refresh token is stored outside the repo (`~/.config/gohan/google-health.json`, mode 600).
 - `fitbit-sync [date]` writes `metrics` into the day-file with `source: "fitbit"`. Fitbit's calorie-burn estimate is stored nowhere in the energy math.
 - If Google keeps the app in Testing mode, tokens expire every 7 days. Fallback: a Health Connect webhook app on the Android phone.
+- Built (Phase D): a "Web Server" OAuth client with the documented `https://www.google.com` redirect; `fitbit-auth` takes the pasted address, asks for the three read-only scopes (`activity_and_fitness`, `health_metrics_and_measurements`, `sleep`), and checks `users/me/identity`. It refuses a pasted address without this run's `state` and a token missing any of the three scopes, and writes the credentials file owner-only from the start (folder 700, file created 600 and renamed into place).
+- What counts toward wake-day D (cutoff 04:00, profile time zone): steps and active zone minutes from `rollUp` over D 04:00 to D+1 04:00 (or now); sleep is `minutesAsleep` summed over the reconciled sessions that ended in that span (the night that ended on D's morning, plus naps); resting heart rate is Google Health's daily value for calendar date D.
+- Typed steps never overwrite Fitbit's unless the owner says so (then "steps entered by hand" in the day's notes pins them); Fitbit steps that replace typed ones keep the typed number in the notes.
+- Night check-in syncs D before asking for steps; morning check-in syncs D-1 once.
 
 ## Build order
 

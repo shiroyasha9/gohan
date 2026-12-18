@@ -19,6 +19,7 @@ Two modes:
    - `steps`: the 7-day step average and whether the step target goes up.
    - `honesty`: `flagged` when the Mifflin-St Jeor estimate is more than 400 kcal above measured maintenance.
    - `labs`: the latest report's out-of-range values, and `due`.
+   - `rapidLoss`: `flagged` when the trend weight fell faster than 1.5% of body weight a week over the 14 days ending at the window's end (`pctPerWeek`, `from`, `to`). The first 14 days of a diet are left out (early loss is mostly water), so it never fires before day 22.
 2. **Write the target** only when `proposal.target` is not null. The script has already applied the 150 kcal step, the floor, the dietitian check and the 14-day water-weight rule; do not adjust its numbers.
    - Path: `data/targets/<proposal.target.effectiveFrom>.json` (the Monday after the week). If that file exists with `source: "dietitian"`, write nothing and say the dietitian's target stands. If it exists with `source: "gohan"` (a rerun this week), replace it.
    - Add `reason`: 1-3 plain sentences from `basis`, `steps` and `proposal.reason`, for example "Measured maintenance is about 2,700 kcal over the last 4 weeks. Losing 0.875% a week means a deficit of about 1,050 kcal, so the target moves 150 kcal down, the most one week allows. Steps averaged 6,590, above the 6,000 target, so the step target rises to 6,500."
@@ -45,7 +46,8 @@ Two modes:
    - `counts.belowFloor` above 0: one line, "N closed days were under the 1,500 kcal floor; aim for at least the floor every day." (the floor is `target.floorKcal`) Then make the first suggestion a concrete way to reach it from the chart.
    - `honesty.flagged`: one line, "Your logs show less food than your weight trend implies. Anything going unlogged?", then the forgotten-foods list from the `checkin` night mode (sugar in chai, snacks, cooking oil or ghee, drinks, sweets).
    - `labs.outOfRange` not empty: one line naming the values, then "Discuss these with your doctor." `labs.due` on its own adds nothing here; the Monday check-in nudges.
-   - Red flags in the data or the owner's messages (rapid unexplained loss, fainting) replace the suggestions with "please see a doctor".
+   - `rapidLoss.flagged`: one line, "Trend weight is falling 2.1% a week over the last 14 days, faster than 1.5%: please see a doctor." (the rate is `rapidLoss.pctPerWeek`, one decimal), and no suggestions this week.
+   - Other red flags in the data or the owner's messages (fainting, chest pain) replace the suggestions with "please see a doctor".
 
 ### First weeks and thin data
 

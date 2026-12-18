@@ -1,0 +1,13 @@
+{
+  "rollupDataPoints": [
+    {
+      "startTime": "2026-12-17T22:30:00Z",
+      "endTime": "2026-12-18T22:30:00Z",
+      "activeZoneMinutes": {
+        "sumInCardioHeartZone": "8",
+        "sumInPeakHeartZone": "0",
+        "sumInFatBurnHeartZone": "17"
+      }
+    }
+  ]
+}

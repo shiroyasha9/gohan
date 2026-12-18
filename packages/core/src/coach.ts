@@ -20,6 +20,10 @@ const STEPS_STEP = 500;
 const STEPS_CAP = 10_000;
 const MIFFLIN_ACTIVITY = 1.3;
 const HONESTY_GAP_KCAL = 400;
+// The coach rules' "rapid unexplained loss" red flag, in numbers.
+const RAPID_LOSS_PCT_PER_WEEK = 1.5;
+const RAPID_LOSS_DAYS = 14;
+const RAPID_LOSS_MIN_DAYS = 7;
 
 export interface TrendPoint {
   date: string;
@@ -446,5 +450,48 @@ export function honestyCheck(
     measuredKcal,
     gapKcal: gap,
     flagged: gap !== null && gap > HONESTY_GAP_KCAL,
+  };
+}
+
+export interface RapidLossCheck {
+  flagged: boolean;
+  from: string | null;
+  pctPerWeek: number | null;
+  to: string | null;
+}
+
+// Flags a trend weight falling faster than 1.5% of body weight a week over
+// the 14 days ending at `to`. Loss in the first 14 days of the diet (see
+// dietStart) is mostly water, so the window starts no earlier than day 15
+// and needs at least a week after that. The trend must reach back to the
+// window's start and have a weigh-in inside it; the rate uses the span
+// actually covered.
+export function rapidLossCheck(
+  trend: TrendPoint[],
+  to: string,
+  dietStart: string | null
+): RapidLossCheck {
+  const none = { flagged: false, pctPerWeek: null, from: null, to: null };
+  const lastFortnight = shiftDate(to, -RAPID_LOSS_DAYS);
+  const afterWater =
+    dietStart === null
+      ? lastFortnight
+      : shiftDate(dietStart, WATER_WEIGHT_DAYS);
+  const from = afterWater > lastFortnight ? afterWater : lastFortnight;
+  if (from > shiftDate(to, -RAPID_LOSS_MIN_DAYS)) {
+    return none;
+  }
+  const start = trend.findLast((p) => p.date <= from);
+  const end = trend.findLast((p) => p.date <= to);
+  if (!(start && end) || end.date <= from) {
+    return none;
+  }
+  const weeks = (datesBetween(start.date, end.date).length - 1) / 7;
+  const pctPerWeek = ((start.kg - end.kg) / start.kg / weeks) * 100;
+  return {
+    flagged: pctPerWeek > RAPID_LOSS_PCT_PER_WEEK,
+    pctPerWeek: Math.round(pctPerWeek * 100) / 100,
+    from: start.date,
+    to: end.date,
   };
 }

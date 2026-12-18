@@ -11,6 +11,8 @@ import {
   proposeSteps,
   proposeTarget,
   proteinStart,
+  type RapidLossCheck,
+  rapidLossCheck,
   type StepsProposal,
   type TargetProposal,
   type TrendPoint,
@@ -82,6 +84,7 @@ export interface ReviewReport {
   };
   maintenance: Maintenance;
   proposal: TargetProposal;
+  rapidLoss: RapidLossCheck;
   // At least the last 28 days, for the chart.
   series: ReviewDay[];
   steps: StepsProposal;
@@ -242,11 +245,12 @@ export function buildReview(input: ReviewInput): ReviewReport {
   const target = targetsForDate(targets, window.to);
   const weight = weightSummary(trend, series, window);
   const trendKg = trend.findLast((p) => p.date <= window.to)?.kg ?? null;
+  const diet = target ? dietStart(targets, target) : null;
   const maintenance = measureMaintenance({
     days: input.days,
     trend,
     to: window.to,
-    dietStart: target ? dietStart(targets, target) : null,
+    dietStart: diet,
   });
   const steps = proposeSteps(
     target?.stepsTarget ?? null,
@@ -326,6 +330,7 @@ export function buildReview(input: ReviewInput): ReviewReport {
       maintenance.kcal
     ),
     labs: labsSummary(input.labs, window.to),
+    rapidLoss: rapidLossCheck(trend, window.to, diet),
     series,
   };
 }

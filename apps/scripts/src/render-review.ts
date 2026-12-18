@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -20,13 +20,14 @@ const { values, positionals } = parseArgs({
 });
 
 const report = await runReview(values);
-const out = resolve(
-  positionals[0] ??
-    join(
-      tmpdir(),
-      `gohan-review-${report.window.from}-to-${report.window.to}.html`
-    )
-);
+// No path given: a fresh private folder, so nothing else on the machine can
+// plant or read the page at a predictable name in the shared temp folder.
+const out = positionals[0]
+  ? resolve(positionals[0])
+  : join(
+      await mkdtemp(join(tmpdir(), "gohan-review-")),
+      `review-${report.window.from}-to-${report.window.to}.html`
+    );
 const template = await readFile(TEMPLATE, "utf8");
 const html = template
   .replace("__GOHAN_DATA__", () => scriptSafe(report))

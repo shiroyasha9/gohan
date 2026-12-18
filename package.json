@@ -17,6 +17,8 @@
     "import-indb": "bun apps/scripts/src/import-indb.ts",
     "today": "bun apps/scripts/src/today.ts",
     "photo": "bun apps/scripts/src/photo.ts",
+    "fitbit-auth": "bun apps/scripts/src/fitbit-auth.ts",
+    "fitbit-sync": "bun apps/scripts/src/fitbit-sync.ts",
     "typecheck": "tsc -p tsconfig.json",
     "check": "ultracite check",
     "fix": "ultracite fix"

@@ -1,0 +1,67 @@
+{
+  "dataPoints": [
+    {
+      "dataPointName": "users/user-id/dataTypes/sleep/dataPoints/data-point-id",
+      "sleep": {
+        "interval": {
+          "startTime": "2026-12-17T21:27:30Z",
+          "startUtcOffset": "19800s",
+          "endTime": "2026-12-18T05:11:30Z",
+          "endUtcOffset": "19800s"
+        },
+        "type": "STAGES",
+        "stages": [
+          {
+            "startTime": "2026-12-17T21:27:30Z",
+            "startUtcOffset": "19800s",
+            "endTime": "2026-12-17T21:29:30Z",
+            "endUtcOffset": "19800s",
+            "type": "AWAKE"
+          }
+        ],
+        "metadata": {
+          "stagesStatus": "SUCCEEDED",
+          "processed": true,
+          "mainSleep": true
+        },
+        "summary": {
+          "minutesInSleepPeriod": "464",
+          "minutesAfterWakeUp": "0",
+          "minutesToFallAsleep": "0",
+          "minutesAsleep": "407",
+          "minutesAwake": "57",
+          "stagesSummary": [
+            { "type": "AWAKE", "minutes": "56", "count": "12" },
+            { "type": "LIGHT", "minutes": "198", "count": "19" },
+            { "type": "DEEP", "minutes": "102", "count": "4" },
+            { "type": "REM", "minutes": "107", "count": "6" }
+          ]
+        }
+      }
+    },
+    {
+      "dataPointName": "users/user-id/dataTypes/sleep/dataPoints/nap-id",
+      "sleep": {
+        "interval": {
+          "startTime": "2026-12-18T10:30:00Z",
+          "startUtcOffset": "19800s",
+          "endTime": "2026-12-18T11:05:00Z",
+          "endUtcOffset": "19800s"
+        },
+        "type": "CLASSIC",
+        "metadata": {
+          "stagesStatus": "SUCCEEDED",
+          "processed": true,
+          "mainSleep": false
+        },
+        "summary": {
+          "minutesInSleepPeriod": "35",
+          "minutesAfterWakeUp": "0",
+          "minutesToFallAsleep": "0",
+          "minutesAsleep": "31",
+          "minutesAwake": "4"
+        }
+      }
+    }
+  ]
+}

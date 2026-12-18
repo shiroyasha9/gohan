@@ -27,6 +27,7 @@ import {
   proposeProtein,
   proposeSteps,
   proposeTarget,
+  rapidLossCheck,
   recomputeDay,
   resolveGrams,
   scaleTo,
@@ -770,6 +771,103 @@ describe("honesty check", () => {
   });
 });
 
+describe("rapidLossCheck", () => {
+  // One trend point a day, falling `perDay` kg from `startKg`.
+  const falling = (startKg: number, perDay: number, days = 21) =>
+    Array.from({ length: days }, (_, i) => ({
+      date: shiftDate("2027-01-01", i),
+      kg: startKg - perDay * i,
+    }));
+
+  test("flags a trend falling faster than 1.5% of body weight a week over 14 days", () => {
+    // 101.2 kg on 01-07 to 97 kg on 01-21: 2.1 kg a week, 2.08%
+    const result = rapidLossCheck(falling(103, 0.3), "2027-01-21", null);
+    expect(result.flagged).toBe(true);
+    expect(result.from).toBe("2027-01-07");
+    expect(result.to).toBe("2027-01-21");
+    expect(result.pctPerWeek).toBeCloseTo(2.08, 2);
+  });
+
+  test("a steady 1.4% a week is not flagged", () => {
+    // 98.8 kg to 96 kg over 14 days: 1.4 kg a week, 1.42%
+    const result = rapidLossCheck(falling(100, 0.2), "2027-01-21", null);
+    expect(result.flagged).toBe(false);
+    expect(result.pctPerWeek).toBeCloseTo(1.42, 2);
+  });
+
+  test("needs a trend that reaches back 14 days and a weigh-in inside them", () => {
+    const short = rapidLossCheck(falling(100, 0.5, 10), "2027-01-10", null);
+    expect(short).toEqual({
+      flagged: false,
+      pctPerWeek: null,
+      from: null,
+      to: null,
+    });
+    const stale = rapidLossCheck(falling(100, 0.5, 5), "2027-01-30", null);
+    expect(stale.flagged).toBe(false);
+    expect(stale.pctPerWeek).toBeNull();
+  });
+
+  test("uses the last trend point on or before the review end", () => {
+    // Weigh-ins stopped on 01-18; the window still ends on 01-21.
+    const result = rapidLossCheck(falling(103, 0.3, 18), "2027-01-21", null);
+    expect(result.from).toBe("2027-01-07");
+    expect(result.to).toBe("2027-01-18");
+    expect(result.flagged).toBe(true);
+  });
+
+  test("never fires in the first 14 days of a diet", () => {
+    // Diet began 01-08, so 01-21 is its 14th day. The same 2% a week fall
+    // that flags above is early water loss here, not a red flag.
+    const result = rapidLossCheck(
+      falling(103, 0.3),
+      "2027-01-21",
+      "2027-01-08"
+    );
+    expect(result).toEqual({
+      flagged: false,
+      pctPerWeek: null,
+      from: null,
+      to: null,
+    });
+  });
+
+  test("leaves the water-weight days out of the rate", () => {
+    // Diet began 01-01: 0.8 kg a day of water loss to 01-14, then a slow
+    // 0.1 kg a day. Over 01-10..01-24 that is 2.2% a week; counted from
+    // 01-15 only, it is 0.7%.
+    const trend = Array.from({ length: 24 }, (_, i) => ({
+      date: shiftDate("2027-01-01", i),
+      kg: i < 14 ? 110 - 0.8 * i : 99.2 - 0.1 * (i - 14),
+    }));
+    expect(rapidLossCheck(trend, "2027-01-24", null).flagged).toBe(true);
+    const result = rapidLossCheck(trend, "2027-01-24", "2027-01-01");
+    expect(result.flagged).toBe(false);
+    expect(result.from).toBe("2027-01-15");
+    expect(result.to).toBe("2027-01-24");
+  });
+
+  test("still flags rapid loss that goes on after the water-weight days", () => {
+    const result = rapidLossCheck(
+      falling(103, 0.3, 24),
+      "2027-01-24",
+      "2027-01-01"
+    );
+    expect(result.flagged).toBe(true);
+    expect(result.from).toBe("2027-01-15");
+  });
+
+  test("needs a week of trend after the water-weight days", () => {
+    const result = rapidLossCheck(
+      falling(103, 0.5, 20),
+      "2027-01-20",
+      "2027-01-01"
+    );
+    expect(result.flagged).toBe(false);
+    expect(result.pctPerWeek).toBeNull();
+  });
+});
+
 describe("nextMonday", () => {
   test("is the Monday on or after the date", () => {
     expect(nextMonday("2027-01-17")).toBe("2027-01-18");
@@ -849,6 +947,11 @@ describe("buildReview", () => {
     expect(review.proposal.target?.effectiveFrom).toBe("2027-02-01");
     expect(review.proposal.target?.stepsTarget).toBe(6500);
     expect(review.steps.proposed).toBe(6500);
+  });
+
+  test("a 0.1 kg a day fall is not a red flag", () => {
+    expect(review.rapidLoss.flagged).toBe(false);
+    expect(review.rapidLoss.pctPerWeek).not.toBeNull();
   });
 
   test("lists out-of-range lab values", () => {

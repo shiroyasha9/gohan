@@ -1,6 +1,7 @@
 export * from "./aggregate.ts";
 export * from "./chart.ts";
 export * from "./coach.ts";
+export * from "./fitbit.ts";
 export * from "./loaders.ts";
 export * from "./measures.ts";
 export * from "./recompute.ts";
