@@ -31,7 +31,7 @@ Read-only, no commit.
 
 Read-only, no commit. Run `today` with no date.
 
-- `meals` has at least one entry → reply with exactly one short line, such as "Logged so far, all good." Nothing else.
+- `meals` has at least one entry → end the turn with no reply text at all. A scheduled run with no reply settles quietly and sends no phone notification.
 - `meals` is empty → a short nudge: "Nothing logged yet today. Send what you have eaten so far, text or photo."
 
 ## night
