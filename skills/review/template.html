@@ -1,0 +1,1146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <meta content="light dark" name="color-scheme">
+    <title>gohan review</title>
+    <style>
+    /* Colors come from T3 Code's theme variables when the page is rendered
+                           in a thread, with gohan's own palette as the fallback elsewhere. */
+    :root {
+      --g-page: var(--background, #faefe0);
+      --g-surface: var(--card, #fff8ee);
+      --g-ink: var(--foreground, #241c14);
+      --g-ink-2: #57493c;
+      --g-muted: #8a7a68;
+      --g-grid: #eddfcb;
+      --g-border: rgba(36, 28, 20, 0.12);
+      --g-brand: #ee7a5c;
+      --g-brand-deep: #d8603f;
+      --g-rice: #fffaf0;
+      --g-mint: #3e8f6d;
+      --g-weight: var(--chart-4, #7a4fc4);
+      --g-kcal: var(--chart-1, #2a78d6);
+      --g-protein: var(--chart-2, #1baf7a);
+      --g-steps: var(--chart-3, #c98a12);
+      --g-target: var(--g-ink);
+      --g-warn: var(--warning, #b5541c);
+      --g-tooltip-bg: #241c14;
+      --g-tooltip-ink: #fff8ee;
+      --g-shadow: rgba(0, 0, 0, 0.18);
+      --g-window-wash: color-mix(in srgb, var(--g-brand) 9%, transparent);
+      --g-warn-wash: color-mix(in srgb, var(--g-warn) 12%, transparent);
+      --g-font-ui: var(
+        --font-sans,
+        system-ui,
+        -apple-system,
+        "Segoe UI",
+        Roboto,
+        sans-serif
+      );
+      --g-font-round:
+        ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", system-ui,
+        sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --g-page: var(--background, #181210);
+        --g-surface: var(--card, #221a15);
+        --g-ink: var(--foreground, #f7f1ea);
+        --g-ink-2: #cbbcac;
+        --g-muted: #98897a;
+        --g-grid: #2e241d;
+        --g-border: rgba(247, 241, 234, 0.12);
+        --g-brand: #f2917a;
+        --g-rice: #f5ecdd;
+        --g-mint: #7cc5a1;
+        --g-weight: var(--chart-4, #b08cf0);
+        --g-kcal: var(--chart-1, #4b95eb);
+        --g-protein: var(--chart-2, #2bc28b);
+        --g-steps: var(--chart-3, #e3a73a);
+        --g-warn: var(--warning, #f0905e);
+        --g-tooltip-bg: #f7f1ea;
+        --g-tooltip-ink: #241c14;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 18px 16px 56px;
+      font-family: var(--g-font-ui);
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--g-ink);
+      background: var(--g-page);
+      -webkit-text-size-adjust: 100%;
+    }
+    .wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 28px;
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+    @media (min-width: 900px) {
+      body {
+        padding: 36px 40px 72px;
+      }
+      .wrap {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 36px 48px;
+      }
+      .span {
+        grid-column: 1 / -1;
+      }
+    }
+    /* Inside a T3 Code thread the host supplies background and gutter. */
+    :root.embedded body {
+      padding: 0 0 8px;
+      background: none;
+    }
+
+    header.top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 16px;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--g-border);
+    }
+    header.top h1 {
+      margin: 0;
+      font-family: var(--g-font-round);
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1.1;
+      color: var(--g-brand);
+      letter-spacing: -0.02em;
+    }
+    header.top h1 .bowl {
+      display: inline-block;
+      width: 0.74em;
+      height: 0.74em;
+      margin: 0 0.03em;
+      vertical-align: -0.05em;
+    }
+    header.top h1 .kind {
+      margin-left: 8px;
+      font-size: 15px;
+      font-weight: 650;
+      color: var(--g-mint);
+      letter-spacing: 0;
+    }
+    header.top .window {
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      color: var(--g-ink-2);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px 14px;
+    }
+    @media (min-width: 640px) {
+      .stats {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+    .stat {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .stat .label {
+      font-size: 12.5px;
+      color: var(--g-muted);
+    }
+    .stat .value {
+      font-family: var(--g-font-round);
+      font-size: 26px;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+    .stat .value .unit {
+      margin-left: 3px;
+      font-family: var(--g-font-ui);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--g-muted);
+    }
+    .stat .sub {
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      color: var(--g-ink-2);
+    }
+
+    .card {
+      padding: 16px;
+      background: var(--g-surface);
+      border: 1px solid var(--g-border);
+      border-radius: 14px;
+    }
+    h2 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      font-weight: 650;
+    }
+    .lines {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+    .lines li {
+      color: var(--g-ink-2);
+      text-wrap: pretty;
+    }
+    .lines li strong {
+      font-variant-numeric: tabular-nums;
+      color: var(--g-ink);
+    }
+    .lines li.flag {
+      padding: 8px 10px;
+      color: var(--g-ink);
+      background: var(--g-warn-wash);
+      border-left: 3px solid var(--g-warn);
+      border-radius: 6px;
+    }
+    .insights li::before {
+      margin-right: 6px;
+      color: var(--g-brand);
+      content: "•";
+    }
+
+    section .key {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 14px;
+      margin: 0 0 10px;
+      font-size: 12.5px;
+      color: var(--g-muted);
+    }
+    .key .ki {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .key .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+    .key .faded {
+      opacity: 0.45;
+    }
+    .key .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .key .line {
+      width: 16px;
+      height: 2px;
+      border-radius: 1px;
+    }
+    .key .dash {
+      width: 16px;
+      border-top: 2px dashed var(--g-target);
+      opacity: 0.7;
+    }
+    .key .wash {
+      width: 14px;
+      height: 10px;
+      background: var(--g-window-wash);
+      border: 1px solid var(--g-border);
+      border-radius: 2px;
+    }
+    .chart svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: pan-y;
+    }
+    .empty {
+      padding: 18px 0;
+      margin: 0;
+      font-size: 14px;
+      color: var(--g-muted);
+    }
+    svg text {
+      font-family: var(--g-font-ui);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      fill: var(--g-muted);
+    }
+
+    details.table summary {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--g-ink-2);
+      cursor: pointer;
+    }
+    .scroll {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      min-width: 520px;
+      margin-top: 12px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      border-collapse: collapse;
+    }
+    th {
+      font-weight: 600;
+      color: var(--g-muted);
+      text-align: right;
+    }
+    td {
+      color: var(--g-ink-2);
+      text-align: right;
+    }
+    th:first-child,
+    td:first-child {
+      color: var(--g-ink);
+      text-align: left;
+    }
+    th,
+    td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--g-grid);
+    }
+
+    #tooltip {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 10;
+      visibility: hidden;
+      max-width: 220px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--g-tooltip-ink);
+      pointer-events: none;
+      background: var(--g-tooltip-bg);
+      border-radius: 8px;
+      box-shadow: 0 4px 16px var(--g-shadow);
+    }
+    footer {
+      font-size: 13px;
+      color: var(--g-muted);
+    }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top span">
+        <h1>
+          g<svg aria-hidden="true" class="bowl" viewBox="0 0 100 100">
+            <ellipse cx="50" cy="40" fill="var(--g-rice)" rx="31" ry="16" />
+            <circle cx="33" cy="33" fill="var(--g-rice)" r="10" />
+            <circle cx="50" cy="28" fill="var(--g-rice)" r="11" />
+            <circle cx="67" cy="33" fill="var(--g-rice)" r="10" />
+            <path
+              d="M13,47 L87,47 C87,68 72,83 50,83 C28,83 13,68 13,47 Z"
+              fill="var(--g-brand)"
+            />
+            <rect
+              fill="var(--g-brand-deep)"
+              height="8"
+              rx="3"
+              width="26"
+              x="37"
+              y="82"
+            />
+          </svg>han<span class="kind">review</span>
+        </h1>
+        <span class="window" id="windowLabel"></span>
+      </header>
+      <div class="stats span" id="stats"></div>
+      <section class="card" id="decisionCard">
+        <h2>Targets</h2>
+        <ul class="lines" id="decision"></ul>
+      </section>
+      <section class="card" id="insightsCard">
+        <h2>Notes</h2>
+        <ul class="lines insights" id="insights"></ul>
+      </section>
+      <section class="chart" id="weightCard">
+        <h2>Weight</h2>
+        <p class="key" id="weightKey"></p>
+        <div id="weightChart"></div>
+      </section>
+      <section class="chart" id="kcalCard">
+        <h2>Calories</h2>
+        <p class="key" id="kcalKey"></p>
+        <div id="kcalChart"></div>
+      </section>
+      <section class="chart" id="proteinCard">
+        <h2>Protein</h2>
+        <p class="key" id="proteinKey"></p>
+        <div id="proteinChart"></div>
+      </section>
+      <section class="chart" id="stepsCard">
+        <h2>Steps</h2>
+        <p class="key" id="stepsKey"></p>
+        <div id="stepsChart"></div>
+      </section>
+      <section class="card span" hidden id="labsCard">
+        <h2>Blood tests</h2>
+        <ul class="lines" id="labs"></ul>
+      </section>
+      <details class="table span">
+        <summary>Day by day</summary>
+        <div class="scroll" id="tablebox"></div>
+      </details>
+      <footer class="span" id="footer"></footer>
+    </div>
+    <div id="tooltip" role="status"></div>
+
+    <script>
+    "use strict";
+    // biome-ignore lint/correctness/noUndeclaredVariables: injection token replaced by render-review
+    const DATA = __GOHAN_DATA__;
+    // biome-ignore lint/correctness/noUndeclaredVariables: injection token replaced by render-review
+    const INSIGHTS = __GOHAN_INSIGHTS__;
+
+    // T3 Code's html_render frame defines its theme variables; the page then
+    // drops its own background and padding.
+    if (
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--background")
+        .trim()
+    ) {
+      document.documentElement.classList.add("embedded");
+    }
+
+    const SVGNS = "http://www.w3.org/2000/svg";
+    const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+    const WEEKDAYS = "Sun Mon Tue Wed Thu Fri Sat".split(" ");
+
+    const fmtInt = (n) => Math.round(n).toLocaleString("en-US");
+    const fmt1 = (n) => (Math.round(n * 10) / 10).toLocaleString("en-US");
+    const signed = (n, fmt) => {
+      const sign = n < 0 ? "-" : "+";
+      return n === 0 ? fmt(0) : `${sign}${fmt(Math.abs(n))}`;
+    };
+    // The sub line under a stat: what to say when nothing was logged, else
+    // the comparison with the target, if one is set.
+    const vsTargetText = (avg, target, text) => {
+      if (avg === null) {
+        return "nothing logged";
+      }
+      return target ? text() : "no target set";
+    };
+    const parseDate = (iso) => new Date(`${iso}T00:00:00Z`);
+    const shortDate = (iso) => {
+      const d = parseDate(iso);
+      return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+    };
+    const dayLabel = (iso) =>
+      `${WEEKDAYS[parseDate(iso).getUTCDay()]} ${shortDate(iso)}`;
+
+    function svgEl(tag, attrs, parent) {
+      const node = document.createElementNS(SVGNS, tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        node.setAttribute(k, v);
+      }
+      parent.appendChild(node);
+      return node;
+    }
+    function htmlEl(tag, className, parent, text) {
+      const node = document.createElement(tag);
+      if (className) {
+        node.className = className;
+      }
+      if (text !== undefined) {
+        node.textContent = text;
+      }
+      parent.appendChild(node);
+      return node;
+    }
+
+    const tooltip = document.getElementById("tooltip");
+    function showTooltip(lines, x, y) {
+      tooltip.replaceChildren();
+      for (const line of lines) {
+        htmlEl("div", "", tooltip, line);
+      }
+      tooltip.style.visibility = "visible";
+      const rect = tooltip.getBoundingClientRect();
+      const left = Math.min(
+        Math.max(8, x - rect.width / 2),
+        window.innerWidth - rect.width - 8
+      );
+      const top = y - rect.height - 12 < 8 ? y + 16 : y - rect.height - 12;
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+    }
+    function hideTooltip() {
+      tooltip.style.visibility = "hidden";
+    }
+    document.addEventListener("pointerdown", (e) => {
+      if (!e.target.closest?.("svg")) {
+        hideTooltip();
+      }
+    });
+
+    function niceStep(range, count) {
+      const rough = range / count;
+      const mag = 10 ** Math.floor(Math.log10(rough));
+      return (
+        [1, 2, 2.5, 5, 10]
+          .map((m) => m * mag)
+          .find((s) => range / s <= count) || 10 * mag
+      );
+    }
+
+    function keyItem(parent, markClass, color, text) {
+      const item = htmlEl("span", "ki", parent);
+      const mark = htmlEl("span", markClass, item);
+      if (color) {
+        mark.style.background = color;
+      }
+      item.append(text);
+    }
+
+    // --- header, stats, decision, insights ---
+
+    function renderHeader() {
+      const { from, to } = DATA.window;
+      const n = DATA.counts.days;
+      document.getElementById("windowLabel").textContent =
+        `${shortDate(from)} - ${shortDate(to)} · ${n} day${n === 1 ? "" : "s"}`;
+      document.getElementById("footer").textContent =
+        `Generated ${shortDate(DATA.generatedAt)} by gohan · the dietitian's plan always wins.`;
+    }
+
+    function stat(parent, label, value, unit, sub) {
+      const box = htmlEl("div", "stat", parent);
+      htmlEl("span", "label", box, label);
+      const v = htmlEl("span", "value", box, value);
+      if (unit) {
+        htmlEl("span", "unit", v, unit);
+      }
+      htmlEl("span", "sub", box, sub);
+    }
+
+    function renderStats() {
+      const root = document.getElementById("stats");
+      const { averages, target, vsTarget, counts, weight } = DATA;
+      stat(
+        root,
+        "Calories a day",
+        averages.kcal === null ? "-" : fmtInt(averages.kcal),
+        averages.kcal === null ? "" : "kcal",
+        vsTargetText(
+          averages.kcal,
+          target,
+          () => `${signed(vsTarget.kcal, fmtInt)} vs ${fmtInt(target.kcal)}`
+        )
+      );
+      stat(
+        root,
+        "Protein a day",
+        averages.proteinG === null ? "-" : fmtInt(averages.proteinG),
+        averages.proteinG === null ? "" : "g",
+        vsTargetText(
+          averages.proteinG,
+          target,
+          () => `target ${fmtInt(target.proteinG)} g`
+        )
+      );
+      stat(
+        root,
+        "Full days",
+        `${counts.usable}/${counts.days}`,
+        "",
+        `${counts.complete} closed · ${counts.weighIns} weigh-in${counts.weighIns === 1 ? "" : "s"}`
+      );
+      stat(
+        root,
+        "Trend weight",
+        weight ? fmt1(weight.trendKg) : "-",
+        weight ? "kg" : "",
+        weightText(weight, counts.days)
+      );
+    }
+
+    function weightText(weight, days) {
+      if (!weight) {
+        return "no weigh-ins";
+      }
+      if (weight.changeKg === null) {
+        return `last weigh-in ${fmt1(weight.latestKg)} kg`;
+      }
+      const span = days === 7 ? "this week" : "in these days";
+      return `${signed(weight.changeKg, fmt1)} kg ${span}`;
+    }
+
+    function li(parent, parts, className) {
+      const item = htmlEl("li", className || "", parent);
+      for (const part of parts) {
+        if (typeof part === "string") {
+          item.append(part);
+        } else {
+          htmlEl("strong", "", item, part.b);
+        }
+      }
+    }
+
+    function targetLine(root, target, next) {
+      if (!target) {
+        return;
+      }
+      if (next) {
+        const changes = [];
+        if (next.kcal !== target.kcal) {
+          changes.push(`${fmtInt(target.kcal)} -> ${fmtInt(next.kcal)} kcal`);
+        }
+        if (next.proteinG !== target.proteinG) {
+          changes.push(
+            `protein ${fmtInt(target.proteinG)} -> ${fmtInt(next.proteinG)} g`
+          );
+        }
+        if (next.stepsTarget !== target.stepsTarget) {
+          changes.push(
+            `steps ${fmtInt(target.stepsTarget ?? 0)} -> ${fmtInt(next.stepsTarget)}`
+          );
+        }
+        li(root, [
+          "New target from ",
+          { b: shortDate(next.effectiveFrom) },
+          ": ",
+          { b: changes.join(" · ") },
+        ]);
+        return;
+      }
+      li(root, [
+        "Target stays at ",
+        {
+          b: `${fmtInt(target.kcal)} kcal · ${fmtInt(target.proteinG)} g protein`,
+        },
+      ]);
+    }
+
+    function renderDecision() {
+      const root = document.getElementById("decision");
+      const { proposal, target, maintenance, steps, honesty } = DATA;
+      targetLine(root, target, proposal.target);
+      if (proposal.basis) {
+        const b = proposal.basis;
+        li(root, [
+          "Measured maintenance ",
+          { b: `${fmtInt(b.maintenanceKcal)} kcal` },
+          ` minus ${fmtInt(b.deficitKcal)} kcal a day to lose ${b.pacePctPerWeek.toLocaleString("en-US", { maximumFractionDigits: 3 })}% a week`,
+          b.capped === "step" ? " (moved at most 150 kcal)" : "",
+          b.capped === "floor" ? " (held at the floor)" : "",
+        ]);
+      } else if (maintenance.kcal !== null) {
+        li(root, [
+          "Measured maintenance ",
+          { b: `${fmtInt(maintenance.kcal)} kcal` },
+        ]);
+      }
+      if (proposal.reason) {
+        li(root, [proposal.reason]);
+      }
+      if (steps.current !== null) {
+        li(root, [
+          "Steps, last 7 days: ",
+          {
+            b:
+              steps.avg7d === null
+                ? "none logged"
+                : `${fmtInt(steps.avg7d)} a day`,
+          },
+          ` vs ${fmtInt(steps.current)}`,
+          steps.proposed === null ? `. ${steps.reason}` : "",
+        ]);
+      }
+      if (honesty.flagged) {
+        li(
+          root,
+          [
+            "The formula expects about ",
+            { b: `${fmtInt(honesty.formulaKcal)} kcal` },
+            ` but the data says ${fmtInt(honesty.measuredKcal)}: some food may be going unlogged (chai sugar, snacks, oil, drinks).`,
+          ],
+          "flag"
+        );
+      }
+    }
+
+    function renderInsights() {
+      const root = document.getElementById("insights");
+      if (INSIGHTS.length === 0) {
+        document.getElementById("insightsCard").hidden = true;
+        return;
+      }
+      for (const text of INSIGHTS) {
+        li(root, [text]);
+      }
+    }
+
+    function renderLabs() {
+      const { labs } = DATA;
+      const root = document.getElementById("labs");
+      if (labs.latestDate === null && !labs.due) {
+        return;
+      }
+      document.getElementById("labsCard").hidden = false;
+      if (labs.latestDate === null) {
+        li(root, ["No blood test on file yet."]);
+        return;
+      }
+      for (const r of labs.outOfRange) {
+        li(
+          root,
+          [
+            { b: `${r.test} ${r.value} ${r.unit}`.trim() },
+            ` is ${r.flag}`,
+            r.refRange ? ` (range ${r.refRange})` : "",
+          ],
+          "flag"
+        );
+      }
+      li(root, [
+        `Report of ${shortDate(labs.latestDate)}: `,
+        labs.outOfRange.length === 0
+          ? "everything in range."
+          : "discuss these with your doctor.",
+        labs.due ? " A new test is due." : "",
+      ]);
+    }
+
+    // --- charts ---
+
+    const SERIES = DATA.series;
+    const IN_WINDOW = (d) =>
+      d.date >= DATA.window.from && d.date <= DATA.window.to;
+
+    function frame(mount, plotH) {
+      const W = Math.max(300, mount.clientWidth || 360);
+      const M = { top: 12, right: 8, bottom: 22, left: 40 };
+      const plotW = W - M.left - M.right;
+      const svg = svgEl(
+        "svg",
+        { viewBox: `0 0 ${W} ${plotH + M.top + M.bottom}`, role: "img" },
+        mount
+      );
+      const band = plotW / SERIES.length;
+      return {
+        svg,
+        M,
+        plotW,
+        plotH,
+        band,
+        x: (i) => M.left + i * band,
+        cx: (i) => M.left + (i + 0.5) * band,
+      };
+    }
+
+    function drawWindowWash(f) {
+      const first = SERIES.findIndex(IN_WINDOW);
+      const last = SERIES.findLastIndex(IN_WINDOW);
+      if (first < 0 || (first === 0 && last === SERIES.length - 1)) {
+        return;
+      }
+      svgEl(
+        "rect",
+        {
+          x: f.x(first),
+          y: f.M.top,
+          width: (last - first + 1) * f.band,
+          height: f.plotH,
+          fill: "var(--g-window-wash)",
+        },
+        f.svg
+      );
+    }
+
+    function drawYAxis(f, lo, hi, step, y, fmt) {
+      for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) {
+        const yy = y(v);
+        svgEl(
+          "line",
+          {
+            x1: f.M.left,
+            x2: f.M.left + f.plotW,
+            y1: yy,
+            y2: yy,
+            stroke: "var(--g-grid)",
+          },
+          f.svg
+        );
+        svgEl(
+          "text",
+          { x: f.M.left - 6, y: yy + 4, "text-anchor": "end" },
+          f.svg
+        ).textContent = fmt(v);
+      }
+    }
+
+    function drawDates(f) {
+      const n = SERIES.length;
+      const every = n <= 10 ? 1 : Math.ceil(n / 5 / 7) * 7;
+      for (let i = n - 1; i >= 0; i -= every) {
+        const t = svgEl(
+          "text",
+          {
+            x: f.cx(i),
+            y: f.M.top + f.plotH + 16,
+            "text-anchor": i === n - 1 ? "end" : "middle",
+          },
+          f.svg
+        );
+        t.textContent = shortDate(SERIES[i].date);
+        if (i === n - 1) {
+          t.setAttribute("x", f.M.left + f.plotW);
+        }
+      }
+    }
+
+    function bindHover(f, linesOf) {
+      const hit = svgEl(
+        "rect",
+        {
+          x: f.M.left,
+          y: 0,
+          width: f.plotW,
+          height: f.M.top + f.plotH,
+          fill: "transparent",
+        },
+        f.svg
+      );
+      const show = (e) => {
+        const rect = f.svg.getBoundingClientRect();
+        const scale = rect.width / f.svg.viewBox.baseVal.width;
+        const i = Math.floor(
+          ((e.clientX - rect.left) / scale - f.M.left) / f.band
+        );
+        if (i >= 0 && i < SERIES.length) {
+          showTooltip(linesOf(SERIES[i]), e.clientX, e.clientY);
+        }
+      };
+      hit.addEventListener("pointermove", show);
+      hit.addEventListener("pointerdown", show);
+      hit.addEventListener("pointerleave", (e) => {
+        if (e.pointerType === "mouse") {
+          hideTooltip();
+        }
+      });
+    }
+
+    function empty(mount, keyId, text) {
+      document.getElementById(keyId).replaceChildren();
+      htmlEl("p", "empty", mount, text);
+    }
+
+    function fullDayText(d) {
+      if (d.kcal === null) {
+        return "";
+      }
+      return d.usable ? "full day" : "partial day";
+    }
+
+    function stepPath(f, targetOf, y) {
+      let d = "";
+      let prev = null;
+      for (const [i, day] of SERIES.entries()) {
+        const v = targetOf(day);
+        if (v === null) {
+          prev = null;
+          continue;
+        }
+        d += prev === null ? `M${f.x(i)},${y(v)}` : `V${y(v)}`;
+        d += `H${f.x(i) + f.band}`;
+        prev = v;
+      }
+      return d;
+    }
+
+    // Bars per day against the day's target, drawn as a dashed step line.
+    function barChart(cfg) {
+      const mount = document.getElementById(cfg.mountId);
+      mount.replaceChildren();
+      const values = SERIES.map(cfg.value);
+      const targets = SERIES.map(cfg.target);
+      if (values.every((v) => v === null)) {
+        empty(mount, cfg.keyId, cfg.emptyText);
+        return;
+      }
+      const max = Math.max(
+        ...values.filter((v) => v !== null),
+        ...targets.filter((v) => v !== null)
+      );
+      const step = niceStep(max * 1.08, 4);
+      const top = Math.ceil((max * 1.08) / step) * step;
+      const f = frame(mount, 150);
+      const y = (v) => f.M.top + f.plotH - (v / top) * f.plotH;
+      drawWindowWash(f);
+      drawYAxis(f, 0, top, step, y, cfg.tick);
+      drawDates(f);
+      const barW = Math.max(3, Math.min(18, f.band * 0.62));
+      for (const [i, v] of values.entries()) {
+        if (v === null || v <= 0) {
+          continue;
+        }
+        const h = f.M.top + f.plotH - y(v);
+        svgEl(
+          "rect",
+          {
+            x: f.cx(i) - barW / 2,
+            y: y(v),
+            width: barW,
+            height: h,
+            rx: Math.min(3, barW / 2),
+            fill: cfg.color,
+            "fill-opacity": cfg.faded?.(SERIES[i]) ? 0.4 : 1,
+          },
+          f.svg
+        );
+      }
+      const path = stepPath(f, cfg.target, y);
+      if (path) {
+        svgEl(
+          "path",
+          {
+            d: path,
+            fill: "none",
+            stroke: "var(--g-target)",
+            "stroke-width": 1.5,
+            "stroke-dasharray": "5 4",
+            opacity: 0.7,
+          },
+          f.svg
+        );
+      }
+      bindHover(f, (d) => cfg.lines(d));
+    }
+
+    function renderBarCharts() {
+      const usableFade = (d) => !d.usable;
+      barChart({
+        mountId: "kcalChart",
+        keyId: "kcalKey",
+        value: (d) => d.kcal,
+        target: (d) => d.target?.kcal ?? null,
+        color: "var(--g-kcal)",
+        faded: usableFade,
+        tick: fmtInt,
+        emptyText: "No food logged in these days.",
+        lines: (d) =>
+          [
+            dayLabel(d.date),
+            d.kcal === null
+              ? "nothing logged"
+              : `${fmtInt(d.kcal)} kcal${d.target ? ` / ${fmtInt(d.target.kcal)}` : ""}`,
+            fullDayText(d),
+          ].filter(Boolean),
+      });
+      barChart({
+        mountId: "proteinChart",
+        keyId: "proteinKey",
+        value: (d) => d.proteinG,
+        target: (d) => d.target?.proteinG ?? null,
+        color: "var(--g-protein)",
+        faded: usableFade,
+        tick: fmtInt,
+        emptyText: "No food logged in these days.",
+        lines: (d) => [
+          dayLabel(d.date),
+          d.proteinG === null
+            ? "nothing logged"
+            : `${fmtInt(d.proteinG)} g${d.target ? ` / ${fmtInt(d.target.proteinG)} g` : ""}`,
+        ],
+      });
+      barChart({
+        mountId: "stepsChart",
+        keyId: "stepsKey",
+        value: (d) => d.steps,
+        target: (d) => d.target?.steps ?? null,
+        color: "var(--g-steps)",
+        tick: (v) => (v >= 1000 ? `${fmt1(v / 1000)}k` : fmtInt(v)),
+        emptyText:
+          'No steps logged yet. Send "steps: 6200" at night, or wait for Fitbit sync.',
+        lines: (d) => [
+          dayLabel(d.date),
+          d.steps === null
+            ? "no steps logged"
+            : `${fmtInt(d.steps)} steps${d.target?.steps ? ` / ${fmtInt(d.target.steps)}` : ""}`,
+        ],
+      });
+    }
+
+    function renderWeightChart() {
+      const mount = document.getElementById("weightChart");
+      mount.replaceChildren();
+      const kgs = SERIES.flatMap((d) => [d.weightKg, d.trendKg]).filter(
+        (v) => v !== null
+      );
+      if (!SERIES.some((d) => d.weightKg !== null)) {
+        empty(
+          mount,
+          "weightKey",
+          "No weigh-ins in these days. Weigh in before eating and send the number."
+        );
+        return;
+      }
+      const lo0 = Math.min(...kgs);
+      const hi0 = Math.max(...kgs);
+      const pad = Math.max(0.4, (hi0 - lo0) * 0.12);
+      const step = niceStep(hi0 - lo0 + 2 * pad, 4);
+      const lo = Math.floor((lo0 - pad) / step) * step;
+      const hi = Math.ceil((hi0 + pad) / step) * step;
+      const f = frame(mount, 170);
+      const y = (v) => f.M.top + f.plotH - ((v - lo) / (hi - lo)) * f.plotH;
+      drawWindowWash(f);
+      drawYAxis(f, lo, hi, step, y, (v) => fmt1(v));
+      drawDates(f);
+      let d = "";
+      for (const [i, day] of SERIES.entries()) {
+        if (day.trendKg !== null) {
+          d += `${d ? "L" : "M"}${f.cx(i)},${y(day.trendKg)}`;
+        }
+      }
+      if (d) {
+        svgEl(
+          "path",
+          {
+            d,
+            fill: "none",
+            stroke: "var(--g-weight)",
+            "stroke-width": 2.5,
+            "stroke-linejoin": "round",
+          },
+          f.svg
+        );
+      }
+      for (const [i, day] of SERIES.entries()) {
+        if (day.weightKg !== null) {
+          svgEl(
+            "circle",
+            {
+              cx: f.cx(i),
+              cy: y(day.weightKg),
+              r: 3.5,
+              fill: "var(--g-weight)",
+              "fill-opacity": 0.6,
+            },
+            f.svg
+          );
+        }
+      }
+      bindHover(f, (day) =>
+        [
+          dayLabel(day.date),
+          day.weightKg === null
+            ? "no weigh-in"
+            : `scale ${fmt1(day.weightKg)} kg`,
+          day.trendKg === null ? "" : `trend ${fmt1(day.trendKg)} kg`,
+        ].filter(Boolean)
+      );
+    }
+
+    function targetKey(parent, value, unit) {
+      if (value !== null && value !== undefined) {
+        keyItem(parent, "dash", "", `target ${fmtInt(value)}${unit}`);
+      }
+    }
+
+    function renderKeys() {
+      const target = DATA.series.at(-1).target;
+      const kcal = document.getElementById("kcalKey");
+      keyItem(kcal, "swatch", "var(--g-kcal)", "full day");
+      keyItem(kcal, "swatch faded", "var(--g-kcal)", "partial day");
+      targetKey(kcal, target?.kcal, " kcal");
+      const protein = document.getElementById("proteinKey");
+      keyItem(protein, "swatch", "var(--g-protein)", "protein");
+      targetKey(protein, target?.proteinG, " g");
+      const steps = document.getElementById("stepsKey");
+      keyItem(steps, "swatch", "var(--g-steps)", "steps");
+      targetKey(steps, target?.steps, "");
+      const weight = document.getElementById("weightKey");
+      keyItem(weight, "dot faded", "var(--g-weight)", "scale");
+      keyItem(weight, "line", "var(--g-weight)", "trend");
+      for (const id of ["kcalKey", "proteinKey", "stepsKey", "weightKey"]) {
+        if (SERIES.length > DATA.days.length) {
+          keyItem(document.getElementById(id), "wash", "", "reviewed days");
+        }
+      }
+    }
+
+    function renderCharts() {
+      renderWeightChart();
+      renderBarCharts();
+    }
+
+    function fullDayCell(d) {
+      if (!d.usable) {
+        return "-";
+      }
+      return d.complete ? "closed" : "3+ meals";
+    }
+
+    function renderTable() {
+      const table = htmlEl("table", "", document.getElementById("tablebox"));
+      const head = htmlEl("tr", "", htmlEl("thead", "", table));
+      for (const h of [
+        "Day",
+        "kcal",
+        "Protein",
+        "Meals",
+        "Full",
+        "Weight",
+        "Trend",
+        "Steps",
+      ]) {
+        htmlEl("th", "", head, h);
+      }
+      const body = htmlEl("tbody", "", table);
+      for (const d of DATA.days) {
+        const row = htmlEl("tr", "", body);
+        const cells = [
+          dayLabel(d.date),
+          d.kcal === null ? "-" : fmtInt(d.kcal),
+          d.proteinG === null ? "-" : `${fmtInt(d.proteinG)} g`,
+          String(d.meals),
+          fullDayCell(d),
+          d.weightKg === null ? "-" : fmt1(d.weightKg),
+          d.trendKg === null ? "-" : fmt1(d.trendKg),
+          d.steps === null ? "-" : fmtInt(d.steps),
+        ];
+        for (const c of cells) {
+          htmlEl("td", "", row, c);
+        }
+      }
+    }
+
+    renderHeader();
+    renderStats();
+    renderDecision();
+    renderInsights();
+    renderLabs();
+    renderKeys();
+    renderTable();
+    renderCharts();
+    let resizeFrame = 0;
+    window.addEventListener("resize", () => {
+      cancelAnimationFrame(resizeFrame);
+      resizeFrame = requestAnimationFrame(renderCharts);
+    });
+    </script>
+  </body>
+</html>

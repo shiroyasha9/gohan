@@ -1,6 +1,6 @@
 ---
 name: summarize
-description: Report intake totals and trends as numbers in chat. Use for "summary", "how am I doing", "how was this week", or preparing numbers for a dietitian. For a visual chart instead, use dashboard.
+description: Report intake totals and trends as numbers in chat. Use for "summary", "how am I doing", "how was this week", or preparing numbers for a dietitian. For a chart page instead, use review.
 ---
 
 Read-only: no writes, no commit.

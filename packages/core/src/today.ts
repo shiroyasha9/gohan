@@ -128,7 +128,10 @@ function weightReport(date: string, days: DayFile[]): TodayReport["weight"] {
   };
 }
 
-function labsStatus(date: string, labs: LabsFile[]): TodayReport["labs"] {
+export function labsStatus(
+  date: string,
+  labs: LabsFile[]
+): TodayReport["labs"] {
   const latestDate =
     labs
       .map((l) => l.date)

@@ -10,7 +10,7 @@ Ground every food in real data before it enters `data/foods.json`. A cached food
 1. **Context first.** Home unless the owner said outside; ask "home or outside?" only when the answer changes the numbers a lot (restaurant curries, fried snacks, sweets). They cache separately: id slug `<food-name>-<context>` (e.g. `paneer-tikka-masala-home`). Outside versions bias oil/fat upward; note the assumption in `notes`.
 2. **Grounded lookup, first solid hit wins:**
    - `data/reference/indb.json`: Indian cooked recipes; search name + synonyms (dal fry/dal tadka, chapati/roti). Missing? Offer `bun .gohan/apps/scripts/src/import-indb.ts` to generate it.
-   - USDA: `https://api.nal.usda.gov/fdc/v1/foods/search?query=<name>&api_key=${USDA_API_KEY:-DEMO_KEY}`, prefer generic/FNDDS entries over branded.
+   - USDA: `bun --env-file=.env .gohan/apps/scripts/src/usda.ts "<name>"` prints the top generic matches (Foundation, SR Legacy, FNDDS; never branded) as JSON, each with `source` (`usda:<fdcId>`), `description` and per-100g core five. Pick the match whose description fits the food as eaten (cooked vs raw), copy its numbers and `source`. A `null` nutrient means USDA has no value: take it from the next best match or say so in `notes`. Without `USDA_API_KEY` in `.env` it falls back to DEMO_KEY (30 requests an hour).
    - Compose from raw ingredients (`data/reference/` tables plus the owner's recipe; ask for main ingredients and oil/ghee amount).
    - LLM estimate, last resort: derive from ingredients, cross-check magnitude against the closest INDB/USDA neighbor, record the neighbor in `notes`, `source: "llm-estimate"`.
 3. **Set `servingG`** when a natural serving exists (the owner's katori, one piece, one glass).

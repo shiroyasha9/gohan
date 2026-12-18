@@ -19,7 +19,7 @@ So gohan changes from "counts only" to "counts and coaches", and from a Claude p
 
 - **Coach with guardrails.** gohan sets targets, adjusts them weekly from data, and suggests meals. The dietitian's chart and targets always win over gohan's. Never below the floor. Red flags (chest pain, fainting, blood in stool or vomit, rapid unexplained loss, signs of disordered eating) mean "see a doctor", not advice.
 - **Starting target** (effective 2026-12-19, source gohan): 1,800 kcal, 110 g protein, floor 1,500 kcal, pace 0.75 to 1% of trend weight per week. The first 14 days after a target starts are not used to cut further, because early loss is mostly water.
-- **Weekly adjustment:** from week 3, the Sunday review measures maintenance (see "Coach engine") and moves the target toward "maintenance minus the deficit that gives 0.75 to 1% a week", by at most 150 kcal per week, never under the floor.
+- **Weekly adjustment:** from about week 5 (the first Sunday whose 14-day window starts 14 days after the diet began; 2027-01-17 for the 2026-12-19 start), the Sunday review measures maintenance (see "Coach engine") and moves the target toward "maintenance minus the deficit that gives 0.75 to 1% a week", by at most 150 kcal per week, never under the floor.
 - **Interim chart** (effective 2026-12-19, source gohan, based on the dietitian's 2026-06-24 chart). Only these trims:
   - Smoothie: nuts to about 10 g of one kind (almonds), no dates, oats halved; Greek yogurt, protein powder, milk, chia stay.
   - Gym slot becomes a walk slot: 20 to 30 min walk, growing with the step goal.
@@ -104,14 +104,19 @@ All shapes in `packages/core/src/schemas.ts`. Old files must still validate.
 - `validate` (covers the new files), `summary`, `recompute`, `import-indb` stay.
 - **New** `today [date]`: JSON with the wake-day date, totals (kcal, protein, carbs, fat, fiber), per-meal kcal ranges, active target, kcal left, protein left, logged and missing chart slots, latest weight and trend. The receipt and check-ins read it.
 - **New** `photo <input> <date> <slot>`: converts with `sips` (HEIC to JPEG, EXIF orientation baked into the pixels, read dimensions) and `cwebp` (resize long side to 768, q 60; it ignores EXIF orientation, hence the `sips` rotate) into `data/photos/...` with the next free `<n>`, prints the path.
-- `dashboard` becomes `review` (Phase C): JSON for the weekly review plus the chart template.
+- `dashboard` became `review [--week | --from D --to D]` (Phase C): JSON for the weekly review. `render-review [out.html] [range] [--insight "..."]...` fills `skills/review/template.html` and prints the path.
+- **New** `usda "<query>"`: FoodData Central search (Foundation, SR Legacy, FNDDS), per-100g core five as JSON; run with `bun --env-file=.env` so `USDA_API_KEY` loads, DEMO_KEY otherwise.
 - Phase D: `fitbit-auth`, `fitbit-sync`.
 
 ### Coach engine (Phase C, pure functions in `packages/core`)
 
-- **Weight trend:** linear interpolation between weigh-ins, then exponential moving average, alpha 0.1 (as in the current dashboard).
-- **Measured maintenance:** over the last 14 to 28 days, using only days marked `complete` (or with at least 3 meals when `complete` is absent): average intake minus (trend change in kg × 7,700) / span days. Null unless there are at least 10 usable days and 6 weigh-ins in the window, and the window starts at least 14 days after the active target began.
-- **Proposed target:** maintenance minus (trend weight × pace / 100 × 7,700 / 7), with pace the middle of the range; move from the current target by at most 150 kcal; never under the floor; no change when maintenance is null or a dietitian target is active.
+- **Weight trend:** linear interpolation between weigh-ins, then exponential moving average, alpha 0.1 (as in the old dashboard).
+- **Measured maintenance:** over the last 14 to 28 days, using only days marked `complete` with at least one meal logged (or with at least 3 meals when `complete` is absent): average intake minus (trend change in kg × 7,700) / span days. Null unless there are at least 10 usable days and 6 weigh-ins in the window, and the window starts at least 14 days after the active target began.
+  - Settled in the build: "began" means the start of the current diet, i.e. the first of the run of gohan targets ending at the active one. gohan's own weekly tweaks do not restart the 14-day clock (otherwise no week would ever qualify); a dietitian target does. The span and the usable days run from the first to the last trend point inside the window, and the EMA is warmed up on 28 days of weigh-ins before the chart.
+- **Proposed target:** maintenance minus (trend weight × pace / 100 × 7,700 / 7), with pace the middle of the range, rounded to 10 kcal; move from the current target by at most 150 kcal, except that the target never implies losing faster than the top of the pace range (the safety rule beats the step); never under the floor; no change when maintenance is null or a dietitian target is active (or scheduled before the new start).
+- **Protein** stays unless trend weight moved more than 5 kg since protein last changed (weekly kcal tweaks that copy protein forward do not reset the count); then about 1.0 g per kg of trend weight, rounded to 5 g, never under 100 g.
+- **Step target:** when the last 7 days have steps on at least 5 days and their average reaches `stepsTarget`, propose +500 (cap 10,000); else keep. A steps-only change still writes a new target, even while maintenance is null.
+- The new target starts the Monday after the reviewed week. The script returns it without `reason`; the review skill writes the reason in plain words from the numbers.
 - **Logging honesty check:** when the formula maintenance (Mifflin-St Jeor × 1.3) exceeds measured maintenance by more than 400 kcal, the review says logging may be missing food, and asks the forgotten-foods questions.
 - The review writes a new gohan target file only when the proposal differs from the active target, with the reason in plain words.
 
@@ -135,5 +140,5 @@ Quality gate after each phase: `bun test && bun run typecheck && bun run fix`, t
 ## Unresolved questions
 
 1. Whether Google lets a single-user unverified Health API app run in Production mode (no 7-day token expiry).
-2. The step target before any step data exists: start at 6,000 and let the first weekly review set it from the real baseline.
+2. The step target before any step data exists: start at 6,000. The build only raises it (+500 once 5 logged days average above it); whether a review should also lower it to a real baseline is still open.
 3. Whether a T3 scheduled task can pick its model per task; if not, the weekly review thread switches to Fable by hand.

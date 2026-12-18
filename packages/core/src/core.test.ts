@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   adherenceStats,
-  buildDashboardData,
+  buildReview,
   buildToday,
   chartForDate,
   currentWakeDay,
@@ -12,12 +12,21 @@ import {
   dayTotals,
   deriveEnvelope,
   dietChartSchema,
+  dietStart,
   type FoodEntry,
   foodEntrySchema,
+  honestyCheck,
+  isUsableDay,
   labsFileSchema,
   type Measure,
+  measureMaintenance,
+  mifflinMaintenance,
+  nextMonday,
   type Profile,
   profileSchema,
+  proposeProtein,
+  proposeSteps,
+  proposeTarget,
   recomputeDay,
   resolveGrams,
   scaleTo,
@@ -27,6 +36,7 @@ import {
   targetsForDate,
   targetsSchema,
   wakeDay,
+  weightAnalysis,
 } from "./index.ts";
 
 function must<T>(value: T | undefined): T {
@@ -412,461 +422,508 @@ function simpleDay(
   };
 }
 
-describe("buildDashboardData", () => {
-  test("empty window pads every date and nulls derived metrics", () => {
-    const data = buildDashboardData([], [], [], baseProfile, {
-      from: "2026-07-01",
-      to: "2026-07-03",
-    });
-    expect(data.from).toBe("2026-07-01");
-    expect(data.days.map((d) => d.date)).toEqual([
-      "2026-07-01",
-      "2026-07-02",
-      "2026-07-03",
-    ]);
-    expect(data.days.every((d) => !d.logged)).toBe(true);
-    expect(data.envelopes).toEqual([]);
-    expect(data.derived.tdee).toBeNull();
-    expect(data.derived.weightTrend).toEqual([]);
-    expect(data.derived.changeRateKgPerWeek).toBeNull();
-    expect(data.derived.weekend).toBeNull();
-    expect(data.derived.proteinGap).toBeNull();
-    expect(data.derived.consistency.daysLogged).toBe(0);
-    expect(data.derived.consistency.totalDays).toBe(3);
-  });
+describe("weightAnalysis", () => {
+  const series = (weights: Array<number | null>) =>
+    weights.map((weightKg, i) => ({
+      date: shiftDate("2026-07-01", i),
+      weightKg,
+    }));
 
-  test("maps logged days into the series", () => {
-    const day = makeDay({
-      body: { weightKg: 82.4, treatment: "session 4" },
-      activity: [{ type: "gym", durationMin: 45 }],
-    });
-    const data = buildDashboardData([day], [], [], baseProfile, {
-      from: "2026-07-03",
-      to: "2026-07-04",
-    });
-    const unlogged = must(data.days[0]);
-    expect(unlogged.logged).toBe(false);
-    expect(unlogged.totals).toBeNull();
-    const logged = must(data.days[1]);
-    expect(logged.logged).toBe(true);
-    expect(logged.totals?.kcal).toBe(559);
-    expect(logged.meals).toBe(1);
-    expect(logged.weightKg).toBe(82.4);
-    expect(logged.treatment).toBe("session 4");
-    expect(logged.workoutMin).toBe(45);
-    expect(logged.kcalByConfidence).toEqual({ high: 559, medium: 0, low: 0 });
-  });
-
-  test("segments envelopes by active chart version", () => {
-    const chartV1: DietChart = {
-      effectiveFrom: "2026-06-01",
-      slots: [
-        {
-          slot: "lunch",
-          options: [
-            { id: "1", description: "paneer", foodIds: [paneer.id] },
-            { id: "2", description: "rotis", foodIds: [roti.id] },
-          ],
-        },
-      ],
-    };
-    const chartV2: DietChart = {
-      effectiveFrom: "2026-07-03",
-      slots: [
-        {
-          slot: "lunch",
-          options: [{ id: "1", description: "paneer", foodIds: [paneer.id] }],
-        },
-      ],
-    };
-    const data = buildDashboardData(
-      [],
-      [chartV1, chartV2],
-      [paneer, roti],
-      baseProfile,
-      { from: "2026-07-01", to: "2026-07-04" }
-    );
-    expect(data.envelopes).toEqual([
-      {
-        from: "2026-07-01",
-        to: "2026-07-02",
-        effectiveFrom: "2026-06-01",
-        kcal: { min: 120, max: 320 },
-        protein: { min: 3, max: 14 },
-        unresolvedOptions: [],
-      },
-      {
-        from: "2026-07-03",
-        to: "2026-07-04",
-        effectiveFrom: "2026-07-03",
-        kcal: { min: 320, max: 320 },
-        protein: { min: 14, max: 14 },
-        unresolvedOptions: [],
-      },
-    ]);
-  });
-
-  test("no chart active means no envelope segment", () => {
-    const data = buildDashboardData([], [], [], baseProfile, {
-      from: "2026-07-01",
-      to: "2026-07-02",
-    });
-    expect(data.envelopes).toEqual([]);
-  });
-
-  test("smooths weight with 0.1 EMA over raw weigh-ins", () => {
-    const days = [
-      simpleDay("2026-07-01", 1800, { body: { weightKg: 80 } }),
-      simpleDay("2026-07-02", 1800, { body: { weightKg: 81 } }),
-      simpleDay("2026-07-03", 1800, { body: { weightKg: 80 } }),
-    ];
-    const data = buildDashboardData(days, [], [], baseProfile, {
-      from: "2026-07-01",
-      to: "2026-07-03",
-    });
-    expect(data.derived.weightTrend).toEqual([
+  test("smooths weigh-ins with a 0.1 EMA", () => {
+    expect(weightAnalysis(series([80, 81, 80])).trend).toEqual([
       { date: "2026-07-01", kg: 80 },
       { date: "2026-07-02", kg: 80.1 },
       { date: "2026-07-03", kg: 80.09 },
     ]);
-    expect(data.profile.latestWeightKg).toBe(80);
   });
 
   test("interpolates missing days before smoothing", () => {
-    const days = [
-      simpleDay("2026-07-01", 1800, { body: { weightKg: 80 } }),
-      simpleDay("2026-07-03", 1800, { body: { weightKg: 82 } }),
-    ];
-    const data = buildDashboardData(days, [], [], baseProfile, {
-      from: "2026-07-01",
-      to: "2026-07-03",
-    });
-    expect(data.derived.weightTrend).toEqual([
+    expect(weightAnalysis(series([80, null, 82])).trend).toEqual([
       { date: "2026-07-01", kg: 80 },
       { date: "2026-07-02", kg: 80.1 },
       { date: "2026-07-03", kg: 80.29 },
     ]);
   });
 
-  test("change rate is the trend delta normalized per week", () => {
-    const days = [
-      simpleDay("2026-07-01", 1800, { body: { weightKg: 80 } }),
-      simpleDay("2026-07-02", 1800, { body: { weightKg: 81 } }),
-      simpleDay("2026-07-03", 1800, { body: { weightKg: 80 } }),
-    ];
-    const data = buildDashboardData(days, [], [], baseProfile, {
-      from: "2026-07-01",
-      to: "2026-07-03",
-    });
-    expect(data.derived.changeRateKgPerWeek).toBeCloseTo(0.31, 2);
+  test("the trend starts at the first weigh-in", () => {
+    expect(weightAnalysis(series([null, 80, null])).trend).toEqual([
+      { date: "2026-07-02", kg: 80 },
+    ]);
   });
+});
 
-  test("single weigh-in yields a one-point trend and no change rate", () => {
-    const days = [simpleDay("2026-07-01", 1800, { body: { weightKg: 80 } })];
-    const data = buildDashboardData(days, [], [], baseProfile, {
-      from: "2026-07-01",
-      to: "2026-07-02",
-    });
-    expect(data.derived.weightTrend).toEqual([{ date: "2026-07-01", kg: 80 }]);
-    expect(data.derived.changeRateKgPerWeek).toBeNull();
+// A closed day with one meal and a weigh-in, for the coach engine.
+function coachDay(date: string, kcal: number, weightKg?: number): DayFile {
+  return simpleDay(date, kcal, {
+    complete: true,
+    ...(weightKg !== undefined && { body: { weightKg } }),
   });
+}
 
-  test("tdee back-calculates from intake and flat trend after 14 paired days", () => {
-    const days = Array.from({ length: 15 }, (_, i) =>
-      simpleDay(shiftDate("2026-07-01", i), 1800, { body: { weightKg: 80 } })
+function straightTrend(from: string, days: number, startKg: number) {
+  return Array.from({ length: days }, (_, i) => ({
+    date: shiftDate(from, i),
+    kg: startKg - i * 0.1,
+  }));
+}
+
+describe("isUsableDay", () => {
+  test("a closed day counts, an open one does not", () => {
+    expect(isUsableDay(simpleDay("2026-12-20", 1800, { complete: true }))).toBe(
+      true
     );
-    const data = buildDashboardData(days, [], [], baseProfile, {
-      from: "2026-07-01",
-      to: "2026-07-15",
-    });
-    expect(data.derived.tdee).toBe(1800);
+    expect(
+      isUsableDay(simpleDay("2026-12-20", 1800, { complete: false }))
+    ).toBe(false);
   });
 
-  test("tdee accounts for trend weight change", () => {
-    const days = Array.from({ length: 15 }, (_, i) =>
-      simpleDay(shiftDate("2026-07-01", i), 1800, {
-        body: { weightKg: 80 - i * 0.1 },
-      })
+  test("a day closed with nothing logged does not count as 0 kcal", () => {
+    expect(isUsableDay({ date: "2026-12-20", meals: [], complete: true })).toBe(
+      false
     );
-    const data = buildDashboardData(days, [], [], baseProfile, {
-      from: "2026-07-01",
-      to: "2026-07-15",
-    });
-    expect(data.derived.tdee).toBeGreaterThan(1800);
   });
 
-  test("tdee stays null below 14 paired days", () => {
-    const days = Array.from({ length: 13 }, (_, i) =>
-      simpleDay(shiftDate("2026-07-01", i), 1800, { body: { weightKg: 80 } })
+  test("days from before complete existed need 3 meals", () => {
+    const meal = must(simpleDay("x", 600).meals[0]);
+    expect(isUsableDay(simpleDay("2026-07-04", 600))).toBe(false);
+    expect(
+      isUsableDay(simpleDay("2026-07-04", 600, { meals: [meal, meal, meal] }))
+    ).toBe(true);
+  });
+});
+
+describe("dietStart", () => {
+  test("gohan's weekly tweaks keep the diet's first start", () => {
+    const first = makeTarget();
+    const tweak = makeTarget({ effectiveFrom: "2027-01-18", kcal: 1650 });
+    expect(dietStart([tweak, first], tweak)).toBe("2026-12-19");
+  });
+
+  test("a dietitian target starts a new diet", () => {
+    const first = makeTarget();
+    const dietitian = makeTarget({
+      effectiveFrom: "2027-01-05",
+      source: "dietitian",
+    });
+    const tweak = makeTarget({ effectiveFrom: "2027-03-01" });
+    expect(dietStart([first, dietitian], dietitian)).toBe("2027-01-05");
+    expect(dietStart([first, dietitian, tweak], tweak)).toBe("2027-03-01");
+  });
+});
+
+describe("measureMaintenance", () => {
+  const to = "2027-01-28";
+  const from = shiftDate(to, -27);
+  const weighInEvery = (n: number) =>
+    Array.from({ length: 28 }, (_, i) =>
+      coachDay(
+        shiftDate(from, i),
+        1800,
+        i % n === 0 ? 112 - i * 0.1 : undefined
+      )
     );
-    const data = buildDashboardData(days, [], [], baseProfile, {
-      from: "2026-07-01",
-      to: "2026-07-15",
+
+  test("intake minus the trend change, over the last 28 days", () => {
+    const result = measureMaintenance({
+      days: weighInEvery(2),
+      trend: straightTrend(from, 28, 112),
+      to,
+      dietStart: null,
     });
-    expect(data.derived.tdee).toBeNull();
+    // -2.7 kg over 27 days is 770 kcal a day under maintenance
+    expect(result.kcal).toBe(2570);
+    expect(result.avgIntakeKcal).toBe(1800);
+    expect(result.trendChangeKg).toBe(-2.7);
+    expect(result.window).toEqual({ from, to });
+    expect(result.reason).toBeNull();
   });
 
-  test("splits weekend vs weekday averages", () => {
-    const days = [
-      simpleDay("2026-07-03", 1500),
-      simpleDay("2026-07-04", 2000),
-      simpleDay("2026-07-05", 2200),
-      simpleDay("2026-07-06", 1500),
-    ];
-    const data = buildDashboardData(days, [], [], baseProfile, {
-      from: "2026-07-03",
-      to: "2026-07-06",
+  test("needs 6 weigh-ins in the window", () => {
+    const result = measureMaintenance({
+      days: weighInEvery(6),
+      trend: straightTrend(from, 28, 112),
+      to,
+      dietStart: null,
     });
-    expect(data.derived.weekend).toEqual({
-      weekendAvgKcal: 2100,
-      weekdayAvgKcal: 1500,
-      deltaKcal: 600,
-    });
+    expect(result.weighIns).toBe(5);
+    expect(result.kcal).toBeNull();
+    expect(result.reason).toContain("5 weigh-ins (need 6)");
   });
 
-  test("weekend split needs both kinds of days", () => {
-    const data = buildDashboardData(
-      [simpleDay("2026-07-04", 2000)],
-      [],
-      [],
-      baseProfile,
-      { from: "2026-07-04", to: "2026-07-05" }
+  test("needs 10 usable days; open days do not count", () => {
+    const days = weighInEvery(2).map((d, i) =>
+      i < 19 ? { ...d, complete: false } : d
     );
-    expect(data.derived.weekend).toBeNull();
+    const result = measureMaintenance({
+      days,
+      trend: straightTrend(from, 28, 112),
+      to,
+      dietStart: null,
+    });
+    expect(result.usableDays).toBe(9);
+    expect(result.kcal).toBeNull();
+    expect(result.reason).toContain("9 complete days");
   });
 
-  test("clusters cheats by slot and weekday", () => {
-    const cheatMeal = (slot: string) => ({
-      ...must(makeDay().meals[0]),
-      slot,
-      adherence: "cheat" as const,
+  test("skips the first 14 days of a diet", () => {
+    const result = measureMaintenance({
+      days: weighInEvery(2),
+      trend: straightTrend(from, 28, 112),
+      to,
+      dietStart: "2026-12-29",
     });
-    const days = [
-      simpleDay("2026-07-04", 2000, {
-        meals: [cheatMeal("dinner"), must(simpleDay("x", 500).meals[0])],
-      }),
-      simpleDay("2026-07-05", 2200, { meals: [cheatMeal("dinner")] }),
-    ];
-    const data = buildDashboardData(days, [], [], baseProfile, {
-      from: "2026-07-04",
-      to: "2026-07-05",
+    expect(result.window).toEqual({ from: "2027-01-12", to });
+    expect(result.kcal).toBe(2570);
+  });
+
+  test("is null until 14 days of data follow the water-weight days", () => {
+    const result = measureMaintenance({
+      days: weighInEvery(2),
+      trend: straightTrend(from, 28, 112),
+      to: "2027-01-10",
+      dietStart: "2026-12-19",
     });
-    expect(data.derived.cheats).toEqual({
-      total: 2,
-      bySlot: { dinner: 2 },
-      byWeekday: { Saturday: 1, Sunday: 1 },
+    expect(result.kcal).toBeNull();
+    expect(result.window).toBeNull();
+    expect(result.reason).toContain("ready from 2027-01-15");
+  });
+});
+
+describe("proposeTarget", () => {
+  const maintenance = (kcal: number | null) => ({
+    kcal,
+    reason: kcal === null ? "Not enough data." : null,
+    avgIntakeKcal: null,
+    trendChangeKg: null,
+    spanDays: 27,
+    usableDays: 20,
+    weighIns: 14,
+    window: null,
+  });
+  const base = {
+    current: makeTarget({ pacePctPerWeek: [0.75, 1], stepsTarget: 6000 }),
+    dietitianActive: false,
+    effectiveFrom: "2027-02-01",
+    maintenance: maintenance(2900),
+    proposedSteps: null,
+    trendKg: 112,
+    trendAtProteinStartKg: 113,
+  };
+
+  test("maintenance minus the deficit for the middle of the pace", () => {
+    const result = proposeTarget(base);
+    // 112 kg x 0.875% x 7,700 / 7 = 1,078 kcal a day
+    expect(result.basis).toEqual({
+      capped: null,
+      deficitKcal: 1078,
+      idealKcal: 1820,
+      maintenanceKcal: 2900,
+      pacePctPerWeek: 0.875,
+      trendKg: 112,
+    });
+    expect(result.target).toEqual({
+      effectiveFrom: "2027-02-01",
+      source: "gohan",
+      kcal: 1820,
+      proteinG: 110,
+      floorKcal: 1500,
+      pacePctPerWeek: [0.75, 1],
+      stepsTarget: 6000,
     });
   });
 
-  test("consistency counts logging and streaks", () => {
-    const days = [
-      simpleDay("2026-07-01", 1800),
-      simpleDay("2026-07-02", 1800),
-      simpleDay("2026-07-04", 1800),
-      simpleDay("2026-07-05", 1800),
-    ];
-    const data = buildDashboardData(days, [], [], baseProfile, {
-      from: "2026-07-01",
-      to: "2026-07-05",
-    });
-    expect(data.derived.consistency).toEqual({
-      daysLogged: 4,
-      totalDays: 5,
-      pctLogged: 80,
-      avgMealsPerLoggedDay: 1,
-      currentStreak: 2,
-      longestStreak: 2,
-    });
+  test("moves at most 150 kcal a week", () => {
+    const result = proposeTarget({ ...base, maintenance: maintenance(2570) });
+    expect(result.target?.kcal).toBe(1650);
+    expect(result.basis?.capped).toBe("step");
   });
 
-  test("current streak is zero when the last day is unlogged", () => {
-    const data = buildDashboardData(
-      [simpleDay("2026-07-01", 1800)],
-      [],
-      [],
-      baseProfile,
-      { from: "2026-07-01", to: "2026-07-02" }
+  test("never goes under the floor", () => {
+    const result = proposeTarget({
+      ...base,
+      current: { ...base.current, kcal: 1600 },
+      maintenance: maintenance(2300),
+    });
+    expect(result.target?.kcal).toBe(1500);
+    expect(result.basis?.capped).toBe("floor");
+  });
+
+  test("never implies losing faster than the top of the pace range", () => {
+    // Ideal is 3,400 - 1,078 = 2,320, but one 150 kcal step would leave
+    // 1,950: a 1,450 kcal deficit, 1.2% a week. 1% allows 1,232 at most.
+    const result = proposeTarget({ ...base, maintenance: maintenance(3400) });
+    expect(result.target?.kcal).toBe(2170);
+    expect(result.basis?.capped).toBe("pace");
+  });
+
+  test("a step change alone never carries a kcal under the floor", () => {
+    const result = proposeTarget({
+      ...base,
+      current: { ...base.current, kcal: 1400 },
+      maintenance: maintenance(null),
+      proposedSteps: 6500,
+    });
+    expect(result.target?.kcal).toBe(1500);
+  });
+
+  test("keeps the target when it already matches", () => {
+    const result = proposeTarget({ ...base, maintenance: maintenance(2880) });
+    expect(result.target).toBeNull();
+    expect(result.reason).toContain("already matches");
+  });
+
+  test("never touches an active dietitian target", () => {
+    const result = proposeTarget({ ...base, dietitianActive: true });
+    expect(result.target).toBeNull();
+    expect(result.reason).toContain("dietitian");
+  });
+
+  test("without measured maintenance, calories stay and the reason says why", () => {
+    const result = proposeTarget({ ...base, maintenance: maintenance(null) });
+    expect(result.target).toBeNull();
+    expect(result.reason).toBe(
+      "Calories stay: no measured maintenance yet. Not enough data."
     );
-    expect(data.derived.consistency.currentStreak).toBe(0);
-    expect(data.derived.consistency.longestStreak).toBe(1);
   });
 
-  test("avgKcal7d covers only the last seven dates", () => {
-    const days = [
-      simpleDay("2026-07-01", 1000),
-      simpleDay("2026-07-09", 2000),
-      simpleDay("2026-07-10", 1600),
-    ];
-    const data = buildDashboardData(days, [], [], baseProfile, {
-      from: "2026-07-01",
-      to: "2026-07-10",
+  test("a step change alone still makes a new target", () => {
+    const result = proposeTarget({
+      ...base,
+      maintenance: maintenance(null),
+      proposedSteps: 6500,
     });
-    expect(data.derived.avgKcal7d).toBe(1800);
+    expect(result.target?.kcal).toBe(1800);
+    expect(result.target?.stepsTarget).toBe(6500);
+    expect(result.reason).toContain("Calories stay");
   });
 
-  test("protein per kg uses the latest weigh-in", () => {
-    const days = [
-      simpleDay("2026-07-01", 1800, { body: { weightKg: 80 } }),
-      simpleDay("2026-07-02", 1800),
-    ];
-    const data = buildDashboardData(days, [], [], baseProfile, {
-      from: "2026-07-01",
-      to: "2026-07-02",
+  test("protein follows trend weight after a 5 kg change", () => {
+    expect(proposeProtein(base.current, 104.3, 110).valueOf()).toBe(105);
+    expect(proposeProtein(base.current, 106, 110)).toBe(110);
+    expect(proposeProtein(base.current, 90, 97)).toBe(100);
+  });
+});
+
+describe("proposeSteps", () => {
+  test("raises the target by 500 when 5 logged days average above it", () => {
+    const result = proposeSteps(6000, [
+      6200,
+      7000,
+      null,
+      6100,
+      5900,
+      6800,
+      null,
+    ]);
+    expect(result).toEqual({
+      current: 6000,
+      avg7d: 6400,
+      daysWithSteps: 5,
+      proposed: 6500,
+      reason:
+        "Average 6,400 steps reached the 6,000 target on 5 logged days; raise it to 6,500.",
     });
-    expect(data.derived.proteinPerKgAvg).toBe(0.38);
   });
 
-  test("protein per kg is null without any weight reference", () => {
-    const data = buildDashboardData(
-      [simpleDay("2026-07-01", 1800)],
-      [],
-      [],
-      baseProfile,
-      { from: "2026-07-01", to: "2026-07-01" }
-    );
-    expect(data.derived.proteinPerKgAvg).toBeNull();
+  test("keeps the target with too few days or a lower average", () => {
+    expect(
+      proposeSteps(6000, [9000, 9000, 9000, 9000, null, null, null]).proposed
+    ).toBeNull();
+    expect(
+      proposeSteps(6000, [5000, 5000, 5000, 5000, 5000, 7000, 7000]).proposed
+    ).toBeNull();
   });
 
-  test("mifflin tdee derives from a complete profile", () => {
-    const profile: Profile = {
-      ...baseProfile,
-      heightCm: 175,
-      birthYear: 1996,
-      gender: "male",
-    };
-    const days = [simpleDay("2026-07-01", 1800, { body: { weightKg: 80 } })];
-    const data = buildDashboardData(days, [], [], profile, {
-      from: "2026-07-01",
-      to: "2026-07-01",
+  test("caps at 10,000", () => {
+    expect(proposeSteps(9800, new Array(7).fill(11_000)).proposed).toBe(10_000);
+    expect(proposeSteps(10_000, new Array(7).fill(11_000)).proposed).toBeNull();
+  });
+});
+
+describe("honesty check", () => {
+  const profile: Profile = {
+    ...baseProfile,
+    heightCm: 175,
+    birthYear: 1996,
+    gender: "male",
+  };
+
+  test("Mifflin-St Jeor times 1.3", () => {
+    expect(mifflinMaintenance(profile, 80, "2026-07-01")).toBe(2273);
+    expect(mifflinMaintenance(baseProfile, 80, "2026-07-01")).toBeNull();
+  });
+
+  test("flags a formula maintenance more than 400 kcal above the measured one", () => {
+    expect(honestyCheck(2700, 2250)).toEqual({
+      formulaKcal: 2700,
+      measuredKcal: 2250,
+      gapKcal: 450,
+      flagged: true,
     });
-    expect(data.derived.mifflinTdee).toBe(2448);
-  });
-
-  test("mifflin tdee is null when profile fields are missing", () => {
-    const days = [simpleDay("2026-07-01", 1800, { body: { weightKg: 80 } })];
-    const data = buildDashboardData(days, [], [], baseProfile, {
-      from: "2026-07-01",
-      to: "2026-07-01",
+    expect(honestyCheck(2600, 2250).flagged).toBe(false);
+    expect(honestyCheck(2600, null)).toEqual({
+      formulaKcal: 2600,
+      measuredKcal: null,
+      gapKcal: null,
+      flagged: false,
     });
-    expect(data.derived.mifflinTdee).toBeNull();
+  });
+});
+
+describe("nextMonday", () => {
+  test("is the Monday on or after the date", () => {
+    expect(nextMonday("2027-01-17")).toBe("2027-01-18");
+    expect(nextMonday("2027-01-18")).toBe("2027-01-18");
+    expect(nextMonday("2027-01-19")).toBe("2027-01-25");
+  });
+});
+
+describe("buildReview", () => {
+  const target = makeTarget({ pacePctPerWeek: [0.75, 1], stepsTarget: 6000 });
+  // Six weeks of closed days from the target's start, weighing in every
+  // other day while the scale falls 0.1 kg a day.
+  const days = Array.from({ length: 42 }, (_, i) => ({
+    ...coachDay(
+      shiftDate("2026-12-19", i),
+      1800,
+      i % 2 === 0 ? 113 - i * 0.1 : undefined
+    ),
+    metrics: { steps: 6500, source: "manual" as const },
+  }));
+  const window = { from: "2027-01-23", to: "2027-01-29" };
+  const review = buildReview({
+    days,
+    targets: [target],
+    labs: [
+      {
+        date: "2027-01-10",
+        results: [
+          { test: "TSH", value: 6.2, unit: "mIU/L", flag: "high" },
+          { test: "HbA1c", value: 5.4, unit: "%", flag: "normal" },
+        ],
+      },
+    ],
+    profile: baseProfile,
+    window,
+    effectiveFrom: "2027-02-01",
   });
 
-  test("protein gap mines foods common to target-hit days", () => {
-    const chart: DietChart = {
-      effectiveFrom: "2026-06-01",
-      slots: [
-        {
-          slot: "lunch",
-          options: [{ id: "1", description: "paneer", foodIds: [paneer.id] }],
-        },
+  test("covers the week with a 28-day chart series", () => {
+    expect(review.days.map((d) => d.date)).toEqual([
+      "2027-01-23",
+      "2027-01-24",
+      "2027-01-25",
+      "2027-01-26",
+      "2027-01-27",
+      "2027-01-28",
+      "2027-01-29",
+    ]);
+    expect(review.series).toHaveLength(28);
+    expect(review.series.at(-1)?.date).toBe("2027-01-29");
+    expect(review.counts).toEqual({
+      belowFloor: 0,
+      days: 7,
+      logged: 7,
+      complete: 7,
+      usable: 7,
+      weighIns: 3,
+    });
+    expect(review.averages).toEqual({ kcal: 1800, proteinG: 30, steps: 6500 });
+    expect(review.vsTarget).toEqual({ kcal: 0, proteinG: -80 });
+  });
+
+  test("weight shows the trend and its change over the week", () => {
+    expect(review.weight?.latestKg).toBeCloseTo(109, 5);
+    expect(review.weight?.latestDate).toBe("2027-01-28");
+    // 01-22 to the last weigh-in on 01-28: six days at 0.1 kg a day
+    expect(review.weight?.changeKg).toBe(-0.6);
+  });
+
+  test("measures maintenance after the water-weight days and proposes a target", () => {
+    expect(review.maintenance.window?.from).toBe("2027-01-02");
+    // True maintenance is 2,570; the EMA still lags a steady fall this soon
+    // after the first weigh-in, so the measure reads a little low.
+    expect(review.maintenance.kcal).toBe(2513);
+    expect(review.proposal.target?.kcal).toBe(1650);
+    expect(review.proposal.basis?.capped).toBe("step");
+    expect(review.proposal.target?.effectiveFrom).toBe("2027-02-01");
+    expect(review.proposal.target?.stepsTarget).toBe(6500);
+    expect(review.steps.proposed).toBe(6500);
+  });
+
+  test("lists out-of-range lab values", () => {
+    expect(review.labs.latestDate).toBe("2027-01-10");
+    expect(review.labs.outOfRange.map((r) => r.test)).toEqual(["TSH"]);
+  });
+
+  test("a dietitian target scheduled before the new start blocks the proposal", () => {
+    const blocked = buildReview({
+      days,
+      targets: [
+        target,
+        makeTarget({ effectiveFrom: "2027-01-31", source: "dietitian" }),
       ],
-    };
-    const missDay: DayFile = {
-      date: "2026-07-05",
-      meals: [
-        {
-          slot: "lunch",
-          adherence: "on-plan",
-          items: [
-            {
-              input: "plain rice",
-              food: "rice",
-              qty: { amount: 1, unit: "katori", grams: 150, basis: "measures" },
-              nutrients: { kcal: 200, protein: 4, carbs: 44, fat: 1, fiber: 1 },
-              source: "llm-estimate",
-              confidence: "medium",
-            },
-          ],
-        },
-      ],
-    };
-    const data = buildDashboardData(
-      [makeDay(), missDay],
-      [chart],
-      [paneer],
-      baseProfile,
-      { from: "2026-07-04", to: "2026-07-05" }
+      labs: [],
+      profile: baseProfile,
+      window,
+      effectiveFrom: "2027-02-01",
+    });
+    expect(blocked.proposal.target).toBeNull();
+    expect(blocked.proposal.reason).toContain("dietitian");
+  });
+
+  test("protein counts the 5 kg from its last change, across weekly kcal tweaks", () => {
+    // Ten weeks of daily weigh-ins falling 0.1 kg a day from 113 kg, with a
+    // gohan kcal tweak a month in that kept protein at 110 g.
+    const long = Array.from({ length: 70 }, (_, i) =>
+      coachDay(shiftDate("2026-12-19", i), 1800, 113 - i * 0.1)
     );
-    expect(data.derived.proteinGap).toEqual({
-      targetSource: "envelope-min",
-      targetG: 14,
-      hitDays: 1,
-      missDays: 1,
-      topFoods: ["paneer tikka masala", "roti"],
+    const tweak = makeTarget({
+      effectiveFrom: "2027-01-18",
+      kcal: 1650,
+      pacePctPerWeek: [0.75, 1],
     });
+    const result = buildReview({
+      days: long,
+      targets: [target, tweak],
+      labs: [],
+      profile: baseProfile,
+      window: { from: "2027-02-20", to: "2027-02-26" },
+      effectiveFrom: "2027-03-01",
+    });
+    expect(result.proposal.target?.proteinG).toBe(105);
   });
 
-  test("protein gap is null without an envelope", () => {
-    const data = buildDashboardData(
-      [simpleDay("2026-07-01", 1800)],
-      [],
-      [],
-      baseProfile,
-      { from: "2026-07-01", to: "2026-07-01" }
+  test("counts closed days eaten under the floor", () => {
+    const low = days.map((d, i) =>
+      i >= 38 ? { ...d, meals: simpleDay(d.date, 1200).meals } : d
     );
-    expect(data.derived.proteinGap).toBeNull();
+    const result = buildReview({
+      days: low,
+      targets: [target],
+      labs: [],
+      profile: baseProfile,
+      window,
+      effectiveFrom: "2027-02-01",
+    });
+    expect(result.counts.belowFloor).toBe(4);
   });
 
-  test("carries per-day adherence counts", () => {
-    const day = simpleDay("2026-07-04", 2000, {
-      meals: [
-        must(simpleDay("x", 500).meals[0]),
-        { ...must(simpleDay("x", 500).meals[0]), adherence: "cheat" },
-        { ...must(simpleDay("x", 500).meals[0]), adherence: "variation" },
-      ],
+  test("with no data, nothing is proposed and the reasons say what is missing", () => {
+    const empty = buildReview({
+      days: [],
+      targets: [target],
+      labs: [],
+      profile: baseProfile,
+      window: { from: "2026-12-20", to: "2026-12-26" },
+      effectiveFrom: "2026-12-28",
     });
-    const data = buildDashboardData([day], [], [], baseProfile, {
-      from: "2026-07-04",
-      to: "2026-07-04",
-    });
-    expect(must(data.days[0]).adherence).toEqual({
-      "on-plan": 1,
-      variation: 1,
-      cheat: 1,
-    });
-  });
-
-  test("calibration bias is mifflin minus back-calculated tdee", () => {
-    const profile: Profile = {
-      ...baseProfile,
-      heightCm: 175,
-      birthYear: 1996,
-      gender: "male",
-    };
-    const days = Array.from({ length: 15 }, (_, i) =>
-      simpleDay(shiftDate("2026-07-01", i), 1800, { body: { weightKg: 80 } })
-    );
-    const data = buildDashboardData(days, [], [], profile, {
-      from: "2026-07-01",
-      to: "2026-07-15",
-    });
-    expect(data.derived.tdee).toBe(1800);
-    expect(data.derived.mifflinTdee).toBe(2448);
-    expect(data.derived.calibrationBiasKcalPerDay).toBe(648);
-  });
-
-  test("calibration bias is null when either estimate is missing", () => {
-    const data = buildDashboardData(
-      [simpleDay("2026-07-01", 1800, { body: { weightKg: 80 } })],
-      [],
-      [],
-      baseProfile,
-      { from: "2026-07-01", to: "2026-07-01" }
-    );
-    expect(data.derived.calibrationBiasKcalPerDay).toBeNull();
-  });
-
-  test("splits kcal by item confidence", () => {
-    const day = simpleDay("2026-07-01", 500);
-    const data = buildDashboardData([day], [], [], baseProfile, {
-      from: "2026-07-01",
-      to: "2026-07-01",
-    });
-    expect(must(data.days[0]).kcalByConfidence).toEqual({
-      high: 0,
-      medium: 500,
-      low: 0,
-    });
+    expect(empty.counts.logged).toBe(0);
+    expect(empty.weight).toBeNull();
+    expect(empty.averages.kcal).toBeNull();
+    expect(empty.proposal.target).toBeNull();
+    expect(empty.maintenance.reason).not.toBeNull();
+    expect(empty.steps.reason).toContain("0 of the last 7 days");
   });
 });
 

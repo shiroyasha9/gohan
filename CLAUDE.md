@@ -7,8 +7,9 @@ This repo holds the logic and the skills. User data never lives here.
 ## Repo map
 
 - `packages/core` holds zod schemas and pure logic. `packages/core/src/schemas.ts` is the authoritative shape of every data file.
-- `apps/scripts` holds the CLIs (validate, today, photo, summary, dashboard, recompute, import-indb). They resolve `data/` relative to cwd, i.e. the data repo root, and run from source: `bun .gohan/apps/scripts/src/<name>.ts`.
-- `skills/<name>/SKILL.md` holds the agent skills. Edit them here.
+- `apps/scripts` holds the CLIs (validate, today, photo, summary, review, render-review, usda, recompute, import-indb). They resolve `data/` relative to cwd, i.e. the data repo root, and run from source: `bun .gohan/apps/scripts/src/<name>.ts`.
+- `packages/core/src/coach.ts` is the coach engine (measured maintenance, target and step proposals, honesty check); `review.ts` assembles the weekly review from it.
+- `skills/<name>/SKILL.md` holds the agent skills. Edit them here. `skills/review/template.html` is the chart page; `render-review` fills it, so agents never edit HTML.
 
 ## How the data repo uses this repo
 

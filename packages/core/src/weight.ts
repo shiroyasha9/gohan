@@ -1,11 +1,10 @@
 const EMA_ALPHA = 0.1;
 
-export function round2(n: number): number {
+function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
 export interface WeightAnalysis {
-  changeRateKgPerWeek: number | null;
   trend: Array<{ date: string; kg: number }>;
   trendRaw: number[];
 }
@@ -21,7 +20,7 @@ export function weightAnalysis(
   const first = weighIns[0];
   const last = weighIns.at(-1);
   if (!(first && last)) {
-    return { trend: [], trendRaw: [], changeRateKgPerWeek: null };
+    return { trend: [], trendRaw: [] };
   }
 
   const interpolated: number[] = [];
@@ -49,13 +48,5 @@ export function weightAnalysis(
     return { date: entry?.date ?? "", kg: round2(kg) };
   });
 
-  const spanDays = last.index - first.index;
-  const firstTrend = trendRaw[0];
-  const lastTrend = trendRaw.at(-1);
-  const changeRateKgPerWeek =
-    spanDays > 0 && firstTrend !== undefined && lastTrend !== undefined
-      ? round2(((lastTrend - firstTrend) / spanDays) * 7)
-      : null;
-
-  return { trend, trendRaw, changeRateKgPerWeek };
+  return { trend, trendRaw };
 }

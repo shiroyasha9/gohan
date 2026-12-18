@@ -57,6 +57,7 @@ Runs at about 01:30, which still belongs to the previous wake-day because of the
    - "Not logged" lists `slots.missing`, skipping the `morning` slot (no food to log). A missing `walk` slot reads "walk". Leave the line out when nothing is missing.
    - "Steps today?" only when `steps` is null.
 2. The owner's replies in this thread: food goes through the `log-meal` skill and steps or walks through `log-body`, both dated D.
-3. When the owner replies "done": set `"complete": true` in D's day-file (create it with `{ "date": D, "meals": [] }` if missing), `bun .gohan/apps/scripts/src/validate.ts <day-file>`, commit with prefix `checkin` (`checkin: D complete`). Then run `today D` and reply with one line: "Closed D: 1,760 / 1,800 kcal · P 104 / 110g".
+3. When the owner replies "done" and D has no meals logged, ask once: "Nothing is logged for D. Send what you ate, or reply done again to close it empty." (An empty closed day is kept out of measured maintenance.)
+4. Otherwise, and on that second "done": set `"complete": true` in D's day-file (create it with `{ "date": D, "meals": [] }` if missing), `bun .gohan/apps/scripts/src/validate.ts <day-file>`, commit with prefix `checkin` (`checkin: D complete`). Then run `today D` and reply with one line: "Closed D: 1,760 / 1,800 kcal · P 104 / 110g".
 
 Done when the reply is sent, and in night mode, when D is marked complete and pushed after the owner's "done".
