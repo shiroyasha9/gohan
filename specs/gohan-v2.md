@@ -36,7 +36,7 @@ So gohan changes from "counts only" to "counts and coaches", and from a Claude p
 - A T3 project on the Mac mini rooted at the data repo `~/Coding/Personal/gohan-data`.
 - **One thread per day**, opened by the morning task. The owner logs text, photos and weight there. Any thread in the project can log; skills do not depend on the thread.
 - **Scheduled tasks (IST):**
-  - 10:00 daily, morning check-in: opens the day's thread. Weigh in before eating; today's target; one line on yesterday; Monday labs nudge.
+  - 09:00 daily, morning check-in: opens the day's thread. Weigh in before eating; today's target; one line on yesterday; Monday labs nudge.
   - 17:00 daily, gap check: pings only if nothing is logged today.
   - 01:30 daily, nightly recap: totals vs target, missing slots, forgotten-foods check (sugar in chai, snacks, cooking oil, drinks), steps, then mark the day complete.
   - Sunday 13:00, weekly review: its own thread, chart rendered in the thread.
