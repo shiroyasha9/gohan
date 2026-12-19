@@ -12,8 +12,9 @@ Each mode reads numbers from `bun .gohan/apps/scripts/src/today.ts [date]`, neve
 Writes only through the Fitbit sync.
 
 1. Run `today` with no date: its `date` is the wake-day, call it D. Sync Fitbit for D minus 1 day (once, to catch the steps taken after the night check-in; last night's sleep belongs to D and arrives with D's own syncs), then run `today <D minus 1 day>` for yesterday.
-2. Read the active chart (`data/diet-chart/`, latest `effectiveFrom` on or before D).
-3. Reply, under 10 lines:
+2. Name this thread after D, written as weekday, day and month: "Saturday, 19 December". The owner finds each day's log by that title. Use the host's rename tool for the current thread (T3 Code: `t3_thread_update` with `action: "rename"` and no `threadId`; load it through tool search when it is deferred). No such tool → skip this step silently.
+3. Read the active chart (`data/diet-chart/`, latest `effectiveFrom` on or before D).
+4. Reply, under 10 lines:
 
    ```
    Good morning - Sat 19 Dec
