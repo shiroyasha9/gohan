@@ -18,16 +18,17 @@ Write the meal immediately, then reply with a receipt. No confirm step, for text
 9. **Validate and commit.** `bun .gohan/apps/scripts/src/validate.ts <day-file>` must pass. Commit with prefix `log`.
 10. **Receipt.** Run `bun .gohan/apps/scripts/src/today.ts <date>` after the write and build the reply from its JSON, never from mental math:
 
-    ```
-    Logged lunch: ~640 kcal (520-800) · P 21g
-    Assumed: dal makhani 1 katori, 2 tsp ghee, roti dry
-    Today: 1,310 / 1,800 · 490 left · P 58 / 110g
+    ```markdown
+    **Logged lunch:** ~640 kcal (520-800) · P 21g
+
+    - **Assumed:** dal makhani 1 katori, 2 tsp ghee, roti dry
+    - **Today:** 1,310 / 1,800 kcal · 490 left · P 58 / 110g
     ```
 
-    - Line 1: this meal's `meals[]` entry: `kcal`, `kcalRange.min`-`kcalRange.max`, `protein` rounded.
-    - Line 2: the portions you estimated and the oil/ghee assumption, the main source of error. Drop the line when everything was weighed or calibrated.
-    - Line 3: `totals.kcal` / `target.kcal` · `left.kcal` left (or "N over" when negative) · P `totals.protein` / `target.proteinG`g. No target → `Today: 1,310 kcal · P 58g`.
-    - Several meals in one message: one line 1 per meal, then one Assumed line and one Today line.
+    - Logged paragraph: this meal's `meals[]` entry: `kcal`, `kcalRange.min`-`kcalRange.max`, `protein` rounded.
+    - Assumed bullet: the portions you estimated and the oil/ghee assumption, the main source of error. Drop it when everything was weighed or calibrated.
+    - Today bullet: `totals.kcal` / `target.kcal` kcal · `left.kcal` left (or "N over" when negative) · P `totals.protein` / `target.proteinG`g. No target → `**Today:** 1,310 kcal · P 58g`.
+    - Several meals in one message: one Logged paragraph per meal, each followed by a blank line, then one Assumed bullet and one Today bullet.
 
 Done when the day-file validates, the commit is pushed, and the owner has the receipt.
 

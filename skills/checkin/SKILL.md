@@ -14,21 +14,29 @@ Writes only through the Fitbit sync.
 1. Run `today` with no date: its `date` is the wake-day, call it D. Sync Fitbit for D minus 1 day (once, to catch the steps taken after the night check-in; last night's sleep belongs to D and arrives with D's own syncs), then run `today <D minus 1 day>` for yesterday.
 2. Name this thread after D, written as weekday, day and month: "Saturday, 19 December". The owner finds each day's log by that title. Use the host's rename tool for the current thread (T3 Code: `t3_thread_update` with `action: "rename"` and no `threadId`; load it through tool search when it is deferred). No such tool → skip this step silently.
 3. Read the active chart (`data/diet-chart/`, latest `effectiveFrom` on or before D).
-4. Reply, under 10 lines:
+4. Reply in Markdown, exactly this shape (see Reply style in `AGENTS.md`):
 
-   ```
-   Good morning - Sat 19 Dec
+   ```markdown
+   **Good morning - Sat 19 Dec**
+
    Weigh in before you eat and send the number.
-   Today: 1,800 kcal · protein 110g · 6,000 steps
-   Yesterday: 1,640 / 1,800 kcal · P 92 / 110g · 6,412 steps · complete
-   Plan: smoothie · 20-30 min walk · protein snack
-   makhana bhel or sandwich · tea · dinner, 1-2 roti with sabzi or chicken
+
+   - **Today:** 1,800 kcal · 110 g protein · 6,000 steps
+   - **Yesterday:** 1,640 / 1,800 kcal · P 92 / 110g · 6,412 steps · complete
+
+   **Plan**
+   - 09:30 smoothie
+   - 13:00 walk, 20-30 min
+   - 16:00 protein shake + fruit
+   - 18:00 makhana bhel or sandwich
+   - 19:30 tea
+   - 22:30 dinner: 1-2 roti with chicken or 1 katori sabzi, salad
    ```
 
-   - Today line from `target` (`kcal`, `proteinG`, `stepsTarget`; leave out what is missing).
-   - Yesterday line from yesterday's `totals`, `target`, and `steps` (left out when null); end with "complete" when `complete` is true, else "not closed". Nothing logged → "Yesterday: nothing logged".
-   - Plan: 2-3 short lines naming the chart's slots in order with their main option. Skip the `morning` slot (thyroid tablet and exercises, no food).
-   - On Mondays (`weekday` is "Monday"), if `labs.due` is true, add one line: "Blood test due: send the report PDF when you have it (HbA1c, liver panel, lipids, thyroid TSH, CBC, vitamin D, B12)."
+   - Today bullet from `target` (`kcal`, `proteinG`, `stepsTarget`; leave out what is missing).
+   - Yesterday bullet from yesterday's `totals`, `target`, and `steps` (left out when null); end with "complete" when `complete` is true, else "not closed". Nothing logged → "**Yesterday:** nothing logged", plus the steps when known.
+   - Plan: one bullet per chart slot in order, its time first when the chart has one, then its main option in a few words. Skip the `morning` slot (thyroid tablet and exercises, no food) and drink-only slots such as detox water.
+   - On Mondays (`weekday` is "Monday"), if `labs.due` is true, add one more paragraph at the end: "**Blood test due:** send the report PDF when you have it (HbA1c, liver panel, lipids, thyroid TSH, CBC, vitamin D, B12)."
 
 ## gap
 
@@ -41,23 +49,27 @@ Read-only, no commit. Run `today` with no date.
 
 Runs at about 01:30, which still belongs to the previous wake-day because of the 04:00 cutoff. Sync Fitbit with no date first (it picks the same wake-day), then run `today` with no date: its `date` is the day being closed, call it D. Every log in this thread goes to D, even after 04:00.
 
-1. Reply:
+1. Reply in Markdown, exactly this shape:
 
-   ```
-   Day so far: 1,720 / 1,800 kcal · 80 left · P 98 / 110g
-   Not logged: protein snack, dinner
-   Anything missed?
+   ```markdown
+   **Day so far:** 1,720 / 1,800 kcal · 80 left · P 98 / 110g
+
+   **Not logged:** protein snack, dinner
+
+   **Anything missed?**
    - sugar in chai or coffee
    - snacks or bites between meals
    - extra cooking oil or ghee
    - drinks (juice, soft drinks, alcohol)
    - sweets or dessert
-   Steps today?
-   Reply done when the day is complete.
+
+   **Steps today?**
+
+   Reply **done** when the day is complete.
    ```
 
-   - Totals line from `totals`, `target`, and `left` ("N over" when negative).
-   - "Not logged" lists `slots.missing`, skipping the `morning` slot (no food to log). A missing `walk` slot reads "walk". Leave the line out when nothing is missing.
+   - Totals paragraph from `totals`, `target`, and `left` ("N over" when negative).
+   - "Not logged" lists `slots.missing`, skipping the `morning` slot (no food to log). A missing `walk` slot reads "walk". Leave that paragraph out when nothing is missing.
    - "Steps today?" only when `steps` is still null after the Fitbit sync.
 2. The owner's replies in this thread: food goes through the `log-meal` skill and steps or walks through `log-body`, both dated D.
 3. When the owner replies "done" and D has no meals logged, ask once: "Nothing is logged for D. Send what you ate, or reply done again to close it empty." (An empty closed day is kept out of measured maintenance.)

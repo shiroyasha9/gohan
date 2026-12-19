@@ -29,20 +29,27 @@ Two modes:
 4. **Write 2-4 suggestions**, each one concrete action for the coming week, tied to a number from the review. Every food named must pass the allergy and preference lists and fit the chart's slots. Examples: protein short by 15 g a day → "add 150 g hung curd to the afternoon snack" (no dals from the allergy list, no eggs, soy only in small amounts); weekend days 400 kcal higher → "plan Saturday dinner from the chart's options before going out"; few weigh-ins → "weigh in before eating on 6 days".
 5. **Render the chart page**: `bun .gohan/apps/scripts/src/render-review.ts --week --insight "<suggestion 1>" --insight "<suggestion 2>"`. It prints the HTML file's path. Never edit the HTML by hand.
 6. **Show it**: with T3 Code's `html_preview` and `html_render` tools, run `html_preview` with the path and `width` 390, then `html_render` with the path, title `gohan review <from> to <to>`, and `height` = the preview's `contentHeight`, capped at 2000. Without those tools, give the owner the path.
-7. **Reply** in under 15 short lines:
+7. **Reply** in Markdown, exactly this shape:
 
-   ```
-   Week 10-16 Jan: 1,790 kcal a day vs 1,800 · P 99 / 110g
-   5 of 7 days complete · 3 weigh-ins
-   Weight 109.0 kg · trend 109.5 kg (-0.7 kg this week)
-   Target: 1,800 -> 1,650 kcal from Mon 18 Jan. Maintenance measured at ~2,700 kcal; one week moves at most 150 kcal.
-   Steps: 6,590 a day, target 6,000 -> 6,500
-   This week:
+   ```markdown
+   **Week 10-16 Jan**
+
+   - **Food:** 1,790 kcal a day vs 1,800 · P 99 / 110g
+   - **Logging:** 5 of 7 days complete · 3 weigh-ins
+   - **Weight:** 109.0 kg · trend 109.5 kg (-0.7 kg this week)
+   - **Steps:** 6,590 a day
+
+   **Changes**
+   - **Target:** 1,800 -> 1,650 kcal from Mon 18 Jan. Maintenance measured at ~2,700 kcal; one week moves at most 150 kcal.
+   - **Steps target:** 6,000 -> 6,500
+
+   **This week**
    - add 150 g hung curd to the afternoon snack (+15 g protein)
    - weigh in before eating on 6 days
    ```
 
-   - Target line: the change and why in one sentence, or "Target stays at 1,800 kcal:" with `proposal.reason` in plain words.
+   - The extra lines below (floor, honesty, labs, rapid loss) each go in their own paragraph after **Changes**, with a blank line before each.
+   - Target bullet: the change and why in one sentence, or "Target stays at 1,800 kcal:" with `proposal.reason` in plain words.
    - `counts.belowFloor` above 0: one line, "N closed days were under the 1,500 kcal floor; aim for at least the floor every day." (the floor is `target.floorKcal`) Then make the first suggestion a concrete way to reach it from the chart.
    - `honesty.flagged`: one line, "Your logs show less food than your weight trend implies. Anything going unlogged?", then the forgotten-foods list from the `checkin` night mode (sugar in chai, snacks, cooking oil or ghee, drinks, sweets).
    - `labs.outOfRange` not empty: one line naming the values, then "Discuss these with your doctor." `labs.due` on its own adds nothing here; the Monday check-in nudges.
