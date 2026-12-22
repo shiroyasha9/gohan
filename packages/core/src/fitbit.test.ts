@@ -46,12 +46,12 @@ describe("mergeFitbitMetrics", () => {
     });
   });
 
-  test("keeps meals, body and complete; replaces earlier Fitbit values field by field", () => {
+  test("keeps meals, body and skipped; replaces earlier Fitbit values field by field", () => {
     const day: DayFile = {
       date: "2026-12-18",
       meals: [meal],
       body: { weightKg: 108.2, time: "11:40" },
-      complete: true,
+      skipped: true,
       metrics: { steps: 3000, restingHr: 71, source: "fitbit" },
     };
     expect(

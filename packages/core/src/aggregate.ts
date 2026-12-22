@@ -5,6 +5,8 @@ export type MacroTotals = Pick<
   "kcal" | "protein" | "carbs" | "fat" | "fiber"
 >;
 
+const FULL_DAY_MIN_MEALS = 3;
+
 const EMPTY_TOTALS: MacroTotals = {
   kcal: 0,
   protein: 0,
@@ -44,10 +46,19 @@ export function dayTotals(day: DayFile): MacroTotals {
   return roundTotals(total);
 }
 
+// Whether enough is logged to read the day's total as what was eaten. A day
+// without dinner is half a day, however many snacks it has.
+export function isFullDay(day: DayFile): boolean {
+  return (
+    day.meals.length >= FULL_DAY_MIN_MEALS &&
+    day.meals.some((m) => m.slot === "dinner")
+  );
+}
+
 export interface AdherenceStats {
-  cheatPct: number;
   counts: Record<Adherence, number>;
   meals: number;
+  offPlanPct: number;
   onPlanPct: number;
 }
 
@@ -55,7 +66,7 @@ export function adherenceStats(days: DayFile[]): AdherenceStats {
   const counts: Record<Adherence, number> = {
     "on-plan": 0,
     variation: 0,
-    cheat: 0,
+    "off-plan": 0,
   };
   let meals = 0;
   for (const day of days) {
@@ -69,15 +80,17 @@ export function adherenceStats(days: DayFile[]): AdherenceStats {
     meals,
     counts,
     onPlanPct: pct(counts["on-plan"]),
-    cheatPct: pct(counts.cheat),
+    offPlanPct: pct(counts["off-plan"]),
   };
 }
 
 export interface PeriodSummary {
   adherence: AdherenceStats;
-  averages: MacroTotals;
+  // Over the full days only; null without one.
+  averages: MacroTotals | null;
   daysLogged: number;
   from: string;
+  fullDays: number;
   to: string;
   treatmentSessions: string[];
   weight: { first: number; last: number; changeKg: number } | null;
@@ -90,20 +103,20 @@ export interface PeriodSummary {
 
 export function summarize(days: DayFile[]): PeriodSummary {
   const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date));
-  const daysLogged = sorted.length;
-  const totalOfTotals = sorted.reduce(
+  const full = sorted.filter(isFullDay);
+  const totalOfTotals = full.reduce(
     (acc, day) => addTotals(acc, dayTotals(day)),
     EMPTY_TOTALS
   );
   const averages =
-    daysLogged === 0
-      ? EMPTY_TOTALS
+    full.length === 0
+      ? null
       : roundTotals({
-          kcal: totalOfTotals.kcal / daysLogged,
-          protein: totalOfTotals.protein / daysLogged,
-          carbs: totalOfTotals.carbs / daysLogged,
-          fat: totalOfTotals.fat / daysLogged,
-          fiber: totalOfTotals.fiber / daysLogged,
+          kcal: totalOfTotals.kcal / full.length,
+          protein: totalOfTotals.protein / full.length,
+          carbs: totalOfTotals.carbs / full.length,
+          fat: totalOfTotals.fat / full.length,
+          fiber: totalOfTotals.fiber / full.length,
         });
 
   const weighIns = sorted.flatMap((d) =>
@@ -137,7 +150,8 @@ export function summarize(days: DayFile[]): PeriodSummary {
   return {
     from: sorted[0]?.date ?? "",
     to: sorted.at(-1)?.date ?? "",
-    daysLogged,
+    daysLogged: sorted.filter((d) => d.meals.length > 0).length,
+    fullDays: full.length,
     averages,
     adherence: adherenceStats(sorted),
     weight,

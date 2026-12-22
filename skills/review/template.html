@@ -435,11 +435,11 @@
       const sign = n < 0 ? "-" : "+";
       return n === 0 ? fmt(0) : `${sign}${fmt(Math.abs(n))}`;
     };
-    // The sub line under a stat: what to say when nothing was logged, else
+    // The sub line under a stat: what to say without a full day, else
     // the comparison with the target, if one is set.
     const vsTargetText = (avg, target, text) => {
       if (avg === null) {
-        return "nothing logged";
+        return "no full days yet";
       }
       return target ? text() : "no target set";
     };
@@ -564,9 +564,9 @@
       stat(
         root,
         "Full days",
-        `${counts.usable}/${counts.days}`,
+        fmtInt(counts.full),
         "",
-        `${counts.complete} closed · ${counts.weighIns} weigh-in${counts.weighIns === 1 ? "" : "s"}`
+        `${counts.weighIns} weigh-in${counts.weighIns === 1 ? "" : "s"}`
       );
       stat(
         root,
@@ -638,7 +638,11 @@
       const root = document.getElementById("decision");
       const { proposal, target, maintenance, steps, honesty } = DATA;
       targetLine(root, target, proposal.target);
-      if (proposal.basis) {
+      if (proposal.basis?.from === "weight") {
+        li(root, [
+          "Judged from the weigh-ins alone, because few days were fully logged.",
+        ]);
+      } else if (proposal.basis) {
         const b = proposal.basis;
         li(root, [
           "Measured maintenance ",
@@ -852,7 +856,7 @@
       if (d.kcal === null) {
         return "";
       }
-      return d.usable ? "full day" : "partial day";
+      return d.full ? "full day" : "partial day";
     }
 
     function stepPath(f, targetOf, y) {
@@ -931,14 +935,14 @@
     }
 
     function renderBarCharts() {
-      const usableFade = (d) => !d.usable;
+      const partialFade = (d) => !d.full;
       barChart({
         mountId: "kcalChart",
         keyId: "kcalKey",
         value: (d) => d.kcal,
         target: (d) => d.target?.kcal ?? null,
         color: "var(--g-kcal)",
-        faded: usableFade,
+        faded: partialFade,
         tick: fmtInt,
         emptyText: "No food logged in these days.",
         lines: (d) =>
@@ -956,7 +960,7 @@
         value: (d) => d.proteinG,
         target: (d) => d.target?.proteinG ?? null,
         color: "var(--g-protein)",
-        faded: usableFade,
+        faded: partialFade,
         tick: fmtInt,
         emptyText: "No food logged in these days.",
         lines: (d) => [
@@ -1087,13 +1091,6 @@
       renderBarCharts();
     }
 
-    function fullDayCell(d) {
-      if (!d.usable) {
-        return "-";
-      }
-      return d.complete ? "closed" : "3+ meals";
-    }
-
     function renderTable() {
       const table = htmlEl("table", "", document.getElementById("tablebox"));
       const head = htmlEl("tr", "", htmlEl("thead", "", table));
@@ -1117,7 +1114,7 @@
           d.kcal === null ? "-" : fmtInt(d.kcal),
           d.proteinG === null ? "-" : `${fmtInt(d.proteinG)} g`,
           String(d.meals),
-          fullDayCell(d),
+          d.full ? "yes" : "-",
           d.weightKg === null ? "-" : fmt1(d.weightKg),
           d.trendKg === null ? "-" : fmt1(d.trendKg),
           d.steps === null ? "-" : fmtInt(d.steps),

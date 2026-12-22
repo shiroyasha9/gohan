@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import {
   dayFileSchema,
   dietChartSchema,
+  dishesFileSchema,
   foodsFileSchema,
   labsFileSchema,
   measuresFileSchema,
@@ -40,6 +41,9 @@ function schemaFor(path: string): Validator | null {
   }
   if (name === "measures.json") {
     return measuresFileSchema;
+  }
+  if (name === "dishes.json") {
+    return dishesFileSchema;
   }
   if (name === "profile.json") {
     return profileSchema;
@@ -88,9 +92,12 @@ const paths = args.length
       ...new Glob("data/diet-chart/*.json").scanSync("."),
       ...new Glob("data/targets/*.json").scanSync("."),
       ...new Glob("data/labs/*.json").scanSync("."),
-      ...["data/foods.json", "data/measures.json", "data/profile.json"].filter(
-        (p) => existsSync(p)
-      ),
+      ...[
+        "data/foods.json",
+        "data/measures.json",
+        "data/dishes.json",
+        "data/profile.json",
+      ].filter((p) => existsSync(p)),
     ];
 
 const failures = (await Promise.all(paths.map(validate))).filter(

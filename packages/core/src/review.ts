@@ -1,12 +1,18 @@
-import { type AdherenceStats, adherenceStats, dayTotals } from "./aggregate.ts";
+import {
+  type AdherenceStats,
+  adherenceStats,
+  dayTotals,
+  isFullDay,
+} from "./aggregate.ts";
 import { targetsForDate } from "./chart.ts";
 import {
   dietStart,
   type HonestyCheck,
   honestyCheck,
-  isUsableDay,
+  kcalStart,
   type Maintenance,
   measureMaintenance,
+  measureWeightPace,
   mifflinMaintenance,
   proposeSteps,
   proposeTarget,
@@ -42,8 +48,8 @@ export interface ReviewWindow {
 
 export interface ReviewDay {
   adherence: AdherenceStats["counts"];
-  complete: boolean | null;
   date: string;
+  full: boolean;
   kcal: number | null;
   meals: number;
   proteinG: number | null;
@@ -55,24 +61,23 @@ export interface ReviewDay {
     steps: number | null;
   } | null;
   trendKg: number | null;
-  usable: boolean;
   weightKg: number | null;
 }
 
 export interface ReviewReport {
   adherence: AdherenceStats;
   averages: {
+    // Food averages cover full days only; steps cover every synced day.
     kcal: number | null;
     proteinG: number | null;
     steps: number | null;
   };
   counts: {
-    // Closed days eaten under that day's target floor.
+    // Full days eaten under that day's target floor.
     belowFloor: number;
     days: number;
     logged: number;
-    complete: number;
-    usable: number;
+    full: number;
     weighIns: number;
   };
   days: ReviewDay[];
@@ -152,8 +157,7 @@ function reviewDay(
     kcal: totals?.kcal ?? null,
     proteinG: totals?.protein ?? null,
     meals: day?.meals.length ?? 0,
-    complete: day?.complete ?? null,
-    usable: day !== undefined && isUsableDay(day),
+    full: day !== undefined && isFullDay(day),
     adherence: adherenceStats(day ? [day] : []).counts,
     weightKg: day?.body?.weightKg ?? null,
     trendKg,
@@ -277,13 +281,23 @@ export function buildReview(input: ReviewInput): ReviewReport {
     proposedSteps: steps.proposed,
     trendKg,
     trendAtProteinStartKg: trendAtProteinStart,
+    weightPace:
+      target && diet
+        ? measureWeightPace({
+            current: target,
+            days: input.days,
+            dietStart: diet,
+            kcalStart: kcalStart(targets, target),
+            to: window.to,
+          })
+        : null,
   });
 
-  const logged = rows.filter((d) => d.kcal !== null);
+  const full = rows.filter((d) => d.full);
   const averages = {
-    kcal: average(logged.map((d) => d.kcal)),
+    kcal: average(full.map((d) => d.kcal)),
     proteinG: average(
-      logged.map((d) => d.proteinG),
+      full.map((d) => d.proteinG),
       1
     ),
     steps: average(rows.map((d) => d.steps)),
@@ -298,16 +312,12 @@ export function buildReview(input: ReviewInput): ReviewReport {
     days: rows,
     counts: {
       days: rows.length,
-      logged: logged.length,
-      complete: rows.filter((d) => d.complete === true).length,
-      usable: rows.filter((d) => d.usable).length,
+      logged: rows.filter((d) => d.kcal !== null).length,
+      full: full.length,
       weighIns: rows.filter((d) => d.weightKg !== null).length,
-      belowFloor: rows.filter(
+      belowFloor: full.filter(
         (d) =>
-          d.usable &&
-          d.kcal !== null &&
-          d.target !== null &&
-          d.kcal < d.target.floorKcal
+          d.kcal !== null && d.target !== null && d.kcal < d.target.floorKcal
       ).length,
     },
     averages,

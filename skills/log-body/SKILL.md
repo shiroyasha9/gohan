@@ -7,7 +7,7 @@ Fast entries into the day-file's `body`, `activity`, and `metrics` sections. Day
 
 ## Steps
 
-1. **Date.** The wake-day (`date` from `bun .gohan/apps/scripts/src/today.ts`); a morning weigh-in belongs to that morning's date. In a night check-in thread, steps and walks belong to the date being recapped. Create the day-file with `{ "date": "...", "meals": [] }` if missing.
+1. **Date.** The wake-day (`date` from `bun .gohan/apps/scripts/src/today.ts`); a morning weigh-in belongs to that morning's date. Words that point to another day ("walked 30 min last night") set that day instead. Create the day-file with `{ "date": "...", "meals": [] }` if missing.
 2. **Write the entry:**
    - Weight → `body.weightKg` and `body.time` (HH:MM, profile timezone).
    - Walk → append to `activity`: `{ "type": "walk", "durationMin": 25 }`, plus `notes` for distance or pace. Type `walk` is what marks the chart's walk slot done.

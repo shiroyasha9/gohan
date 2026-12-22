@@ -36,7 +36,7 @@ export const itemSchema = z.strictObject({
   notes: z.string().optional(),
 });
 
-export const adherenceSchema = z.enum(["on-plan", "variation", "cheat"]);
+export const adherenceSchema = z.enum(["on-plan", "variation", "off-plan"]);
 
 export const mealSchema = z.strictObject({
   slot: z.string().min(1),
@@ -74,7 +74,7 @@ export const dayFileSchema = z.strictObject({
   body: bodySchema.optional(),
   activity: z.array(workoutSchema).optional(),
   metrics: metricsSchema.optional(),
-  complete: z.boolean().optional(),
+  skipped: z.literal(true).optional(),
   notes: z.string().optional(),
 });
 
@@ -106,6 +106,21 @@ export const measureSchema = z.strictObject({
 
 export const measuresFileSchema = z.strictObject({
   measures: z.array(measureSchema),
+});
+
+export const dishSchema = z.strictObject({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  photo: z.string().min(1),
+  rimCm: z.number().positive(),
+  emptyG: z.number().positive(),
+  volumeMl: z.number().positive().optional(),
+  measuredOn: isoDate,
+  notes: z.string().optional(),
+});
+
+export const dishesFileSchema = z.strictObject({
+  dishes: z.array(dishSchema),
 });
 
 export const profileSchema = z.strictObject({

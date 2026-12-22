@@ -69,6 +69,7 @@ data/
 ├── days/2026/07/2026-07-04.json   one file per day: meals, weight, workouts
 ├── foods.json                     personal food cache, per-100g, source-flagged
 ├── measures.json                  your utensils, weighed once ("my katori = 150 g")
+├── dishes.json                    your plates and bowls: photo, width, empty weight, volume
 ├── diet-chart/                    optional: your nutritionist's plan, versioned
 ├── targets/                       kcal, protein, floor, pace and steps, versioned
 ├── labs/                          lab report PDFs and their key values
@@ -96,7 +97,7 @@ A logged item is a full resolution trail:
 - **Wake-day**: entries before your configured cutoff (default 04:00) count toward the previous day. A midnight snack belongs to the day you were awake for.
 - **Confidence per item**: `high` means a cached food with weighed or calibrated grams, `medium` means estimated grams, `low` means an estimated food.
 - **Burn is display-only**: workout calories are tracked for consistency, but they are never netted against intake. Fictional burn numbers don't get to justify extra eating.
-- **Adherence is derived, not invented**: with a diet chart imported, every meal gets an `on-plan` / `variation` / `cheat` label, and summaries compare intake against *your nutritionist's* targets rather than numbers gohan made up.
+- **Adherence is derived, not invented**: with a diet chart imported, every meal gets an `on-plan` / `variation` / `off-plan` label, and summaries compare intake against *your nutritionist's* targets rather than numbers gohan made up.
 
 ## Development
 

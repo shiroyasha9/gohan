@@ -16,10 +16,11 @@ import {
   type FoodEntry,
   foodEntrySchema,
   honestyCheck,
-  isUsableDay,
+  isFullDay,
   labsFileSchema,
   type Measure,
   measureMaintenance,
+  measureWeightPace,
   mifflinMaintenance,
   nextMonday,
   type Profile,
@@ -239,7 +240,7 @@ describe("adherenceStats", () => {
       makeDay({
         date: "2026-07-05",
         meals: [
-          { ...must(makeDay().meals[0]), adherence: "cheat" },
+          { ...must(makeDay().meals[0]), adherence: "off-plan" },
           {
             ...must(makeDay().meals[0]),
             slot: "dinner",
@@ -250,14 +251,14 @@ describe("adherenceStats", () => {
     ];
     const stats = adherenceStats(days);
     expect(stats.meals).toBe(3);
-    expect(stats.counts).toEqual({ "on-plan": 1, variation: 1, cheat: 1 });
+    expect(stats.counts).toEqual({ "on-plan": 1, variation: 1, "off-plan": 1 });
     expect(stats.onPlanPct).toBe(33);
-    expect(stats.cheatPct).toBe(33);
+    expect(stats.offPlanPct).toBe(33);
   });
 });
 
 describe("summarize", () => {
-  test("averages, weight change, workouts, treatment annotations", () => {
+  test("weight change, workouts, treatment annotations", () => {
     const days = [
       makeDay({
         body: { weightKg: 82.4 },
@@ -270,7 +271,6 @@ describe("summarize", () => {
     ];
     const summary = summarize(days);
     expect(summary.daysLogged).toBe(2);
-    expect(summary.averages.kcal).toBe(559);
     expect(summary.weight).toEqual({ first: 82.4, last: 82.1, changeKg: -0.3 });
     expect(summary.workouts).toEqual({
       sessions: 1,
@@ -280,7 +280,18 @@ describe("summarize", () => {
     expect(summary.treatmentSessions).toEqual(["2026-07-05"]);
   });
 
-  test("empty input yields zeroes", () => {
+  test("averages cover full days only, so an empty or half day does not count as 0", () => {
+    const summary = summarize([
+      { date: "2026-12-20", meals: fullDayMeals(1800) },
+      { date: "2026-12-21", meals: fullDayMeals(900).slice(0, 2) },
+      { date: "2026-12-22", meals: [], skipped: true },
+    ]);
+    expect(summary.averages?.kcal).toBe(1800);
+    expect(summary.fullDays).toBe(1);
+    expect(summary.daysLogged).toBe(2);
+  });
+
+  test("empty input yields no averages", () => {
     const summary = summarize([]);
     expect(summary.daysLogged).toBe(0);
     expect(summary.weight).toBeNull();
@@ -453,12 +464,25 @@ describe("weightAnalysis", () => {
   });
 });
 
-// A closed day with one meal and a weigh-in, for the coach engine.
+// Three meals, dinner included, that add up to kcal and 30 g protein.
+function fullDayMeals(kcal: number): DayFile["meals"] {
+  const meal = must(simpleDay("2026-12-19", kcal / 3).meals[0]);
+  const item = must(meal.items[0]);
+  const items = [{ ...item, nutrients: { ...item.nutrients, protein: 10 } }];
+  return ["breakfast", "tea", "dinner"].map((slot) => ({
+    ...meal,
+    slot,
+    items,
+  }));
+}
+
+// A full day, with or without a weigh-in, for the coach engine.
 function coachDay(date: string, kcal: number, weightKg?: number): DayFile {
-  return simpleDay(date, kcal, {
-    complete: true,
+  return {
+    date,
+    meals: fullDayMeals(kcal),
     ...(weightKg !== undefined && { body: { weightKg } }),
-  });
+  };
 }
 
 function straightTrend(from: string, days: number, startKg: number) {
@@ -468,28 +492,24 @@ function straightTrend(from: string, days: number, startKg: number) {
   }));
 }
 
-describe("isUsableDay", () => {
-  test("a closed day counts, an open one does not", () => {
-    expect(isUsableDay(simpleDay("2026-12-20", 1800, { complete: true }))).toBe(
-      true
-    );
-    expect(
-      isUsableDay(simpleDay("2026-12-20", 1800, { complete: false }))
-    ).toBe(false);
+describe("isFullDay", () => {
+  const full = coachDay("2026-12-20", 1800);
+
+  test("three meals with dinner make a full day", () => {
+    expect(isFullDay(full)).toBe(true);
   });
 
-  test("a day closed with nothing logged does not count as 0 kcal", () => {
-    expect(isUsableDay({ date: "2026-12-20", meals: [], complete: true })).toBe(
-      false
-    );
+  test("a day with many meals but no dinner is not full", () => {
+    const meals = full.meals.map((m) => ({ ...m, slot: "snack" }));
+    expect(isFullDay({ ...full, meals })).toBe(false);
   });
 
-  test("days from before complete existed need 3 meals", () => {
-    const meal = must(simpleDay("x", 600).meals[0]);
-    expect(isUsableDay(simpleDay("2026-07-04", 600))).toBe(false);
-    expect(
-      isUsableDay(simpleDay("2026-07-04", 600, { meals: [meal, meal, meal] }))
-    ).toBe(true);
+  test("dinner alone is not a full day", () => {
+    expect(isFullDay({ ...full, meals: full.meals.slice(-1) })).toBe(false);
+  });
+
+  test("asking for quiet does not discard a day that is logged anyway", () => {
+    expect(isFullDay({ ...full, skipped: true })).toBe(true);
   });
 });
 
@@ -551,9 +571,9 @@ describe("measureMaintenance", () => {
     expect(result.reason).toContain("5 weigh-ins (need 6)");
   });
 
-  test("needs 10 usable days; open days do not count", () => {
+  test("needs 10 full days; half-logged days do not count", () => {
     const days = weighInEvery(2).map((d, i) =>
-      i < 19 ? { ...d, complete: false } : d
+      i < 19 ? { ...d, meals: d.meals.slice(0, 2) } : d
     );
     const result = measureMaintenance({
       days,
@@ -563,7 +583,7 @@ describe("measureMaintenance", () => {
     });
     expect(result.usableDays).toBe(9);
     expect(result.kcal).toBeNull();
-    expect(result.reason).toContain("9 complete days");
+    expect(result.reason).toContain("9 full days");
   });
 
   test("skips the first 14 days of a diet", () => {
@@ -590,6 +610,64 @@ describe("measureMaintenance", () => {
   });
 });
 
+describe("measureWeightPace", () => {
+  const to = "2027-02-28";
+  const from = shiftDate(to, -27);
+  const weighIn = (date: string, weightKg: number): DayFile => ({
+    date,
+    meals: [],
+    body: { weightKg },
+  });
+  const input = {
+    current: makeTarget(),
+    days: Array.from({ length: 28 }, (_, i) =>
+      weighIn(shiftDate(from, i), 110 - i * 0.1)
+    ),
+    dietStart: "2026-12-19",
+    kcalStart: "2026-12-19",
+    to,
+  };
+
+  test("reads the pace from weigh-ins alone", () => {
+    const pace = measureWeightPace(input);
+    // 0.1 kg a day is 770 kcal a day, and 0.64% of 108.65 kg a week
+    expect(pace?.impliedMaintenanceKcal).toBe(2570);
+    expect(pace?.lossPctPerWeek).toBe(0.64);
+  });
+
+  test("water lost in the first 14 days of a diet does not count", () => {
+    const water = Array.from({ length: 14 }, (_, i) =>
+      weighIn(shiftDate(from, i - 14), 115 - i * 0.35)
+    );
+    const pace = measureWeightPace({
+      ...input,
+      days: [...water, ...input.days],
+      dietStart: shiftDate(from, -14),
+    });
+    expect(pace?.lossPctPerWeek).toBe(0.64);
+  });
+
+  test("waits 21 days after the calorie target last changed", () => {
+    const at = (daysAgo: number) =>
+      measureWeightPace({ ...input, kcalStart: shiftDate(to, -daysAgo) });
+    expect(at(20)).toBeNull();
+    expect(at(21)).not.toBeNull();
+  });
+
+  test("needs 10 weigh-ins", () => {
+    const days = input.days.filter((_, i) => i % 3 === 0);
+    expect(measureWeightPace({ ...input, days })).not.toBeNull();
+    expect(measureWeightPace({ ...input, days: days.slice(0, -1) })).toBeNull();
+  });
+
+  test("weigh-ins bunched in one stretch are not a month of data", () => {
+    const days = input.days.filter((_, i) => i < 14 || i === 27);
+    expect(measureWeightPace({ ...input, days })).not.toBeNull();
+    const bunched = input.days.filter((_, i) => i < 7 || i > 24);
+    expect(measureWeightPace({ ...input, days: bunched })).toBeNull();
+  });
+});
+
 describe("proposeTarget", () => {
   const maintenance = (kcal: number | null) => ({
     kcal,
@@ -609,6 +687,7 @@ describe("proposeTarget", () => {
     proposedSteps: null,
     trendKg: 112,
     trendAtProteinStartKg: 113,
+    weightPace: null,
   };
 
   test("maintenance minus the deficit for the middle of the pace", () => {
@@ -617,6 +696,7 @@ describe("proposeTarget", () => {
     expect(result.basis).toEqual({
       capped: null,
       deficitKcal: 1078,
+      from: "logs",
       idealKcal: 1820,
       maintenanceKcal: 2900,
       pacePctPerWeek: 0.875,
@@ -685,6 +765,41 @@ describe("proposeTarget", () => {
     expect(result.reason).toBe(
       "Calories stay: no measured maintenance yet. Not enough data."
     );
+  });
+
+  test("without full days, a weight trend outside the pace range moves calories", () => {
+    const noLogs = { ...base, maintenance: maintenance(null) };
+    const flat = proposeTarget({
+      ...noLogs,
+      weightPace: {
+        impliedMaintenanceKcal: 1800,
+        lossPctPerWeek: 0,
+      },
+    });
+    expect(flat.target?.kcal).toBe(1650);
+    expect(flat.basis?.from).toBe("weight");
+    // 1.4% a week is 1,725 kcal a day under maintenance, past the 1% top.
+    const fast = proposeTarget({
+      ...noLogs,
+      weightPace: {
+        impliedMaintenanceKcal: 3525,
+        lossPctPerWeek: 1.4,
+      },
+    });
+    expect(fast.target?.kcal).toBe(2300);
+  });
+
+  test("without full days, a weight trend inside the pace range keeps calories", () => {
+    const result = proposeTarget({
+      ...base,
+      maintenance: maintenance(null),
+      weightPace: {
+        impliedMaintenanceKcal: 2900,
+        lossPctPerWeek: 0.9,
+      },
+    });
+    expect(result.target).toBeNull();
+    expect(result.reason).toContain("falling 0.9% a week");
   });
 
   test("a step change alone still makes a new target", () => {
@@ -878,7 +993,7 @@ describe("nextMonday", () => {
 
 describe("buildReview", () => {
   const target = makeTarget({ pacePctPerWeek: [0.75, 1], stepsTarget: 6000 });
-  // Six weeks of closed days from the target's start, weighing in every
+  // Six weeks of full days from the target's start, weighing in every
   // other day while the scale falls 0.1 kg a day.
   const days = Array.from({ length: 42 }, (_, i) => ({
     ...coachDay(
@@ -922,8 +1037,7 @@ describe("buildReview", () => {
       belowFloor: 0,
       days: 7,
       logged: 7,
-      complete: 7,
-      usable: 7,
+      full: 7,
       weighIns: 3,
     });
     expect(review.averages).toEqual({ kcal: 1800, proteinG: 30, steps: 6500 });
@@ -997,9 +1111,9 @@ describe("buildReview", () => {
     expect(result.proposal.target?.proteinG).toBe(105);
   });
 
-  test("counts closed days eaten under the floor", () => {
+  test("counts full days eaten under the floor", () => {
     const low = days.map((d, i) =>
-      i >= 38 ? { ...d, meals: simpleDay(d.date, 1200).meals } : d
+      i >= 38 ? { ...d, meals: fullDayMeals(1200) } : d
     );
     const result = buildReview({
       days: low,
@@ -1010,6 +1124,23 @@ describe("buildReview", () => {
       effectiveFrom: "2027-02-01",
     });
     expect(result.counts.belowFloor).toBe(4);
+  });
+
+  test("averages leave out half-logged days", () => {
+    const half = days.map((d, i) =>
+      i >= 38 ? { ...d, meals: fullDayMeals(900).slice(0, 2) } : d
+    );
+    const result = buildReview({
+      days: half,
+      targets: [target],
+      labs: [],
+      profile: baseProfile,
+      window,
+      effectiveFrom: "2027-02-01",
+    });
+    expect(result.counts.logged).toBe(7);
+    expect(result.counts.full).toBe(3);
+    expect(result.averages.kcal).toBe(1800);
   });
 
   test("with no data, nothing is proposed and the reasons say what is missing", () => {
@@ -1055,9 +1186,9 @@ describe("scaleTo", () => {
 });
 
 describe("v2 data shapes", () => {
-  test("day file accepts photo items, metrics, completion and weigh-in time", () => {
+  test("day file accepts photo items, metrics, a skip and weigh-in time", () => {
     const day = makeDay({
-      complete: true,
+      skipped: true,
       metrics: { steps: 6200, source: "manual" },
       body: { weightKg: 112.4, time: "11:40" },
     });
@@ -1285,7 +1416,8 @@ describe("buildToday", () => {
     expect(report.left).toEqual({ kcal: 760, proteinG: 80 });
     expect(report.target?.kcal).toBe(1800);
     expect(report.steps).toBe(4100);
-    expect(report.complete).toBe(false);
+    expect(report.full).toBe(false);
+    expect(report.skipped).toBe(false);
     expect(report.weekday).toBe("Saturday");
   });
 
@@ -1398,14 +1530,14 @@ describe("buildToday", () => {
     expect(run("2026-09-01")).toEqual({ latestDate: "2026-09-01", due: true });
   });
 
-  test("a finished day reports complete", () => {
+  test("a skipped day reports it", () => {
     const report = buildToday({
       date: "2026-12-19",
-      days: [{ ...today, complete: true }],
+      days: [{ ...today, skipped: true }],
       charts: [],
       targets: [],
       labs: [],
     });
-    expect(report.complete).toBe(true);
+    expect(report.skipped).toBe(true);
   });
 });

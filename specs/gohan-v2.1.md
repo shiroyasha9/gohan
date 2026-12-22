@@ -1,6 +1,6 @@
 # gohan v2.1: less asking, better guesses
 
-Status: agreed with the owner on 2026-12-23, not built yet. Builds on `gohan-v2.md`; where they differ, this file wins.
+Status: agreed with the owner on 2026-12-23. Built the same day, except measuring food from photos (it waits for the dish sizes) and closing lookup tabs. Builds on `gohan-v2.md`; where they differ, this file wins.
 
 ## Why
 
@@ -13,11 +13,11 @@ The owner wants accuracy to come from gohan's work, with as little asked of them
 ## Decisions
 
 1. **One thread per day.** The morning run creates and names the day's thread, then points the gap and night tasks at it: `schedule_task` with the task's `scheduledTaskId` and `bindToCurrentThread: true`. The Sunday review posts in that day's thread too. Rebinding was tested with a disabled task; a bound run arriving in the thread was not.
-2. **Quiet check-ins.** 17:00 speaks only when nothing is logged. Night is one short line, with no checklist. "Skip" from the owner silences the rest of that day.
-3. **No "done".** gohan decides from the logged meals whether a day is full enough to count. Other days are left out without asking.
+2. **Quiet check-ins.** 17:00 speaks only when nothing is logged. Night is one short line, with no checklist. "Skip" from the owner silences the rest of that day; it does not stop a day that is logged anyway from counting.
+3. **No "done".** gohan decides from the logged meals whether a day is full enough to count: 3 or more meals, one of them dinner. On the July and August logs this left out exactly the days that were visibly half-logged. Other days are left out without asking.
 4. **"cheat" becomes "off-plan"** in the schema, skills, summaries and the 20 existing day-files that use it. Replies keep plain numbers, use no guilt words, and never suggest eating less to make up for a meal.
 5. **Rough entries count** for the coach when the day is full enough.
-6. **The scale covers skipped days.** With regular weigh-ins, the coach may adjust the target from the weight trend when logs are patchy. This needs about a month of weights and cannot say what a single day contained. The owner is open to a smart scale; check that it syncs with Google Health before recommending one.
+6. **The scale covers skipped days.** With regular weigh-ins, the coach may adjust the target from the weight trend when logs are patchy. This needs about a month of weights and cannot say what a single day contained. As built: 10 weigh-ins spread over at least 21 days and 3 different weeks, all after the first 14 days of the diet and under the same calorie target; a line through the raw weigh-ins gives the pace, and a pace within 0.2 points of the goal range changes nothing. The owner is open to a smart scale; check that it syncs with Google Health before recommending one.
 7. **Dishes as rulers.** See below.
 8. **Eating out.** See below. At most one question back.
 9. **Delivery orders.** When the owner says they ordered in, read the matching Swiggy or Zomato email in their Gmail. Only those senders, only when they say so. Not checked yet: whether those emails list the items.

@@ -1,6 +1,6 @@
 # gohan
 
-Personal calorie tracker and coach. Agent threads in T3 Code (or any agent that reads skills) are the interface; plain JSON in the owner's private data repo is the database. gohan counts and coaches within guardrails; the dietitian's chart and targets always win. Design: `specs/gohan-v2.md` (authoritative; older specs are history).
+Personal calorie tracker and coach. Agent threads in T3 Code (or any agent that reads skills) are the interface; plain JSON in the owner's private data repo is the database. gohan counts and coaches within guardrails; the dietitian's chart and targets always win. Design: `specs/gohan-v2.md`, with `specs/gohan-v2.1.md` on top (v2.1 wins where they differ; older specs are history).
 
 This repo holds the logic and the skills. User data never lives here.
 

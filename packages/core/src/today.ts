@@ -1,4 +1,4 @@
-import { dayTotals, type MacroTotals } from "./aggregate.ts";
+import { dayTotals, isFullDay, type MacroTotals } from "./aggregate.ts";
 import { chartForDate, targetsForDate } from "./chart.ts";
 import type {
   DayFile,
@@ -31,11 +31,13 @@ export interface MealReport {
 }
 
 export interface TodayReport {
-  complete: boolean;
   date: string;
+  // Enough is logged for the day to count (see isFullDay).
+  full: boolean;
   labs: { latestDate: string | null; due: boolean };
   left: { kcal: number; proteinG: number } | null;
   meals: MealReport[];
+  skipped: boolean;
   slots: { logged: string[]; missing: string[] } | null;
   steps: number | null;
   target: Targets | null;
@@ -172,7 +174,8 @@ export function buildToday(input: TodayInput): TodayReport {
     slots: slotCoverage(chartForDate(input.charts, date), day),
     weight: weightReport(date, input.days),
     steps: day?.metrics?.steps ?? null,
-    complete: day?.complete ?? false,
+    full: day !== undefined && isFullDay(day),
+    skipped: day?.skipped ?? false,
     labs: labsStatus(date, input.labs),
   };
 }
