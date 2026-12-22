@@ -1,6 +1,6 @@
 # gohan v2.1: less asking, better guesses
 
-Status: agreed with the owner on 2026-12-23. Built the same day, except measuring food from photos (it waits for the dish sizes) and closing lookup tabs. Builds on `gohan-v2.md`; where they differ, this file wins.
+Status: agreed with the owner on 2026-12-23. Built the same day, except measuring food from photos (it waits for the dish sizes). Builds on `gohan-v2.md`; where they differ, this file wins.
 
 ## Why
 
@@ -56,19 +56,16 @@ Save what is found in `data/foods.json` with its source, so the next visit needs
 
 ### Browser
 
-Use Zap with the owner's own Helium, in the purple profile, which is "Work" in Helium's list and `Profile 1` on disk. Never use the green Memorang profile. Zap opens new tabs in the last used profile, so open the page in the right one first, then hand the tab to Zap:
-
-```sh
-open -g -n -a Helium --args --profile-directory="Profile 1" "<url>"
-```
+Use Zap with the owner's own Helium, in the purple profile, which is "Work" in Helium's list and `Profile 1` on disk. Never use the green Memorang profile. Zap 0.3.0 opens a tab in a named profile and closes it again:
 
 ```js
-const tab = await computer.browser({ attach: true }).lend("<part of the url>");
+const tab = await computer.browser({ attach: true }).open("<url>", { profile: "Work" });
+// read the page, then:
+await tab.close();
 ```
 
-- This stayed in the background when tested on the Mac mini.
 - Use Google Search and Google Images, not Google Maps.
 - Find a restaurant's Zomato page through Google. Guessed addresses return a 404 page.
 - Zomato refuses `agent-browser`.
 - Only read. Never order, sign in or change the delivery address.
-- Open: how to close the tab afterwards. Zap refuses to close a tab that was handed to it, and AppleScript is not authorized for Helium on the Mac mini. Until that is solved, use one tab per lookup and tell the owner it is still open.
+- Close the tab when the lookup is done.
