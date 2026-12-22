@@ -71,4 +71,4 @@ const tab = await computer.browser({ attach: true }).lend("<part of the url>");
 - Find a restaurant's Zomato page through Google. Guessed addresses return a 404 page.
 - Zomato refuses `agent-browser`.
 - Only read. Never order, sign in or change the delivery address.
-- Close the tabs you opened, by exact URL, with AppleScript (`close tab i of w`). Zap refuses to close a tab that was handed to it.
+- Open: how to close the tab afterwards. Zap refuses to close a tab that was handed to it, and AppleScript is not authorized for Helium on the Mac mini. Until that is solved, use one tab per lookup and tell the owner it is still open.
