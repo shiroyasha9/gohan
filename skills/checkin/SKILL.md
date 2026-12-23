@@ -23,25 +23,33 @@ Writes only through the Fitbit sync.
 4. Reply in Markdown, exactly this shape (see Reply style in `AGENTS.md`):
 
    ```markdown
-   **Good morning - Sat 19 Dec**
+   **🌅 Good morning - Sat 19 Dec**
 
-   Weigh in before you eat and send the number.
+   ⚖️ Weigh in before you eat and send the number.
 
-   - **Today:** 1,800 kcal · 110 g protein · 6,000 steps
-   - **Yesterday:** 1,640 / 1,800 kcal · P 92 / 110g · 6,412 steps
+   **🎯 Goals for today**
+   - 🔥 Eat up to 1,800 kcal
+   - 💪 Get at least 110 g protein
+   - 👟 Walk at least 6,000 steps
 
-   **Plan**
-   - 09:30 smoothie
-   - 13:00 walk, 20-30 min
-   - 16:00 protein shake + fruit
-   - 18:00 makhana bhel or sandwich
-   - 19:30 tea
-   - 22:30 dinner: 1-2 roti with chicken or 1 katori sabzi, salad
+   **📊 What you did yesterday**
+   - 🔥 Ate 1,640 of 1,800 kcal
+   - 💪 Got 92 of 110 g protein
+   - 👟 Walked 6,412 steps
+
+   **🍽️ Plan**
+   - 🥤 09:30 smoothie
+   - 🚶 13:00 walk, 20-30 min
+   - 🍎 16:00 protein shake + fruit
+   - 🥪 18:00 makhana bhel or sandwich
+   - ☕ 19:30 tea
+   - 🍛 22:30 dinner: 1-2 roti with chicken or 1 katori sabzi, salad
    ```
 
-   - Today bullet from `target` (`kcal`, `proteinG`, `stepsTarget`; leave out what is missing).
-   - Yesterday bullet: the food numbers only when yesterday's `full` is true, because a half-logged day says little against a target. `steps` when known. Neither → leave the bullet out, without a word about it.
-   - Plan: one bullet per chart slot in order, its time first when the chart has one, then its main option in a few words. Skip the `morning` slot (thyroid tablet and exercises, no food) and drink-only slots such as detox water.
+   - A goal and a result must never look alike: goals say "up to" or "at least", results say "ate", "got" or "walked". 🔥 is always calories, 💪 protein, 👟 steps.
+   - Goals from `target` (`kcal`, `proteinG`, `stepsTarget`; leave out what is missing).
+   - Yesterday: the food bullets only when yesterday's `full` is true, because a half-logged day says little against a target. The steps bullet when `steps` is known. Neither → leave the whole part out, without a word about it.
+   - Plan: one bullet per chart slot in order, its time first when the chart has one, then its main option in a few words, with one emoji that fits it in front. Skip the `morning` slot (thyroid tablet and exercises, no food) and drink-only slots such as detox water.
    - On Mondays (`weekday` is "Monday"), if `labs.due` is true, add one more paragraph at the end: "**Blood test due:** send the report PDF when you have it (HbA1c, liver panel, lipids, thyroid TSH, CBC, vitamin D, B12)."
 
 ## gap
@@ -56,7 +64,7 @@ Read-only, no commit. Run `today` with no date.
 Runs at about 01:30, which still belongs to the previous wake-day because of the 04:00 cutoff. Sync Fitbit with no date first (it picks the same wake-day), then run `today` with no date: its `date` is D.
 
 - `skipped` is true, or `meals` is empty → a quiet run.
-- Otherwise → one line from `totals`, `target` and `steps` (left out when null), and nothing else: "**Tue 22 Dec:** 1,720 / 1,800 kcal · P 98 / 110g · 6,412 steps".
+- Otherwise → one line from `totals`, `target` and `steps` (left out when null), and nothing else: "🌙 **Tue 22 Dec:** 🔥 ate 1,720 of 1,800 kcal · 💪 98 of 110 g protein · 👟 walked 6,412 steps".
 
 Nothing has to be closed or confirmed. The coach decides from the logged meals whether the day counts (`full` in `today`: 3 or more meals, one of them dinner).
 
