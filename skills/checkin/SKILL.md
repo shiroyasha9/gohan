@@ -23,33 +23,29 @@ Writes only through the Fitbit sync.
 4. Reply in Markdown, exactly this shape (see Reply style in `AGENTS.md`):
 
    ```markdown
-   **🌅 Good morning - Sat 19 Dec**
+   **Good morning - Sat 19 Dec** ☀️
 
-   ⚖️ Weigh in before you eat and send the number.
+   **First:** weigh in before you eat and send the number ⚖️
 
-   **🎯 Goals for today**
-   - 🔥 Eat up to 1,800 kcal
-   - 💪 Get at least 110 g protein
-   - 👟 Walk at least 6,000 steps
+   |  | Goal today | Yesterday |
+   | --- | --- | --- |
+   | 🔥 Calories | 1,800 or less | 1,640 |
+   | 💪 Protein | 110 g or more | 92 g |
+   | 👟 Steps | 6,000 or more | 6,412 |
 
-   **📊 What you did yesterday**
-   - 🔥 Ate 1,640 of 1,800 kcal
-   - 💪 Got 92 of 110 g protein
-   - 👟 Walked 6,412 steps
-
-   **🍽️ Plan**
-   - 🥤 09:30 smoothie
-   - 🚶 13:00 walk, 20-30 min
-   - 🍎 16:00 protein shake + fruit
-   - 🥪 18:00 makhana bhel or sandwich
-   - ☕ 19:30 tea
-   - 🍛 22:30 dinner: 1-2 roti with chicken or 1 katori sabzi, salad
+   | Time | Plan for today |
+   | --- | --- |
+   | 09:30 | Smoothie |
+   | 13:00 | Walk, 20-30 min |
+   | 16:00 | Protein shake + fruit |
+   | 18:00 | Makhana bhel or sandwich |
+   | 19:30 | Tea |
+   | 22:30 | Dinner: 1-2 roti with chicken or 1 katori sabzi, salad |
    ```
 
-   - A goal and a result must never look alike: goals say "up to" or "at least", results say "ate", "got" or "walked". 🔥 is always calories, 💪 protein, 👟 steps.
-   - Goals from `target` (`kcal`, `proteinG`, `stepsTarget`; leave out what is missing).
-   - Yesterday: the food bullets only when yesterday's `full` is true, because a half-logged day says little against a target. The steps bullet when `steps` is known. Neither → leave the whole part out, without a word about it.
-   - Plan: one bullet per chart slot in order, its time first when the chart has one, then its main option in a few words, with one emoji that fits it in front. Skip the `morning` slot (thyroid tablet and exercises, no food) and drink-only slots such as detox water.
+   - Goal column from `target` (`kcal`, `proteinG`, `stepsTarget`; leave out the row of a missing one). Always "or less" or "or more", so a goal never reads as something already done.
+   - Yesterday column: calories and protein only when yesterday's `full` is true, because a half-logged day says little against a target. Steps when known. An unknown cell stays empty; all three unknown → leave the column out. No words about either.
+   - Plan: one row per chart slot in order, with its main option in a few words. A slot without a time in the chart shows its name there ("Breakfast"). Skip the `morning` slot (thyroid tablet and exercises, no food) and drink-only slots such as detox water.
    - On Mondays (`weekday` is "Monday"), if `labs.due` is true, add one more paragraph at the end: "**Blood test due:** send the report PDF when you have it (HbA1c, liver panel, lipids, thyroid TSH, CBC, vitamin D, B12)."
 
 ## gap
