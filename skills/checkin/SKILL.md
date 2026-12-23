@@ -7,7 +7,7 @@ Each mode reads numbers from `bun .gohan/apps/scripts/src/today.ts [date]`, neve
 
 gohan does not nag. A check-in asks at most one thing, never lists what is missing, and never asks about an earlier day.
 
-**A quiet run** ends the turn with no reply text at all. A scheduled run with no reply settles without a phone notification.
+**A quiet run** ends the turn with no reply text at all. A scheduled run with no reply settles without a phone notification. After an empty turn, Claude Code sends one automatic message: "[Your previous response had no visible output. Please continue and produce a user-visible response.]". It is not from the owner, and any text, even "nothing to do", rings their phone: answer it by ending the turn empty again.
 
 **Fitbit sync inside a check-in** (morning and night): run `bun .gohan/apps/scripts/src/fitbit-sync.ts <date>` as the `fitbit-sync` skill describes, but quietly. `synced` with `changed` true → validate and commit (`body: <date> fitbit`), no reply of its own. `not-configured`, `no-data`, `not-linked`, or an error → say nothing about it and carry on. `auth-expired` → in morning mode only, one extra line at the end of the reply: "Fitbit sign-in expired: run fitbit-auth (see the fitbit-sync skill)."
 
