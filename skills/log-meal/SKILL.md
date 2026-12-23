@@ -21,14 +21,16 @@ Write the meal immediately, then reply with a receipt. No confirm step, for text
     ```markdown
     **Logged lunch:** ~640 kcal (520-800) · P 21g
 
+    - **Ingredients:** dal makhani - whole urad, rajma, butter, cream, onion, tomato
     - **Assumed:** dal makhani 1 katori, 2 tsp ghee, roti dry
     - **Today:** 1,310 / 1,800 kcal · 490 left · P 58 / 110g
     ```
 
     - Logged paragraph: this meal's `meals[]` entry: `kcal`, `kcalRange.min`-`kcalRange.max`, `protein` rounded.
+    - Ingredients bullet: what each mixed dish was counted with, so the owner can spot a difference: `<dish> - <ingredients>`, with amounts where they are known. Take them from the food entry's `notes` and `assumptions`, the owner's words or the photo. A dish counted from a generic recipe (INDB, USDA) with no ingredients on record says `standard recipe`; never fill in ingredients from memory. Shown every time, also for a daily dish. Single foods (milk, banana, plain roti) and packaged products need none; drop the bullet when nothing is mixed. Two or more mixed dishes: one Ingredients bullet per dish.
     - Assumed bullet: the portions you estimated and the oil/ghee assumption, the main source of error. Drop it when everything was weighed or calibrated.
     - Today bullet: `totals.kcal` / `target.kcal` kcal · `left.kcal` left (or "N over" when negative) · P `totals.protein` / `target.proteinG`g. No target → `**Today:** 1,310 kcal · P 58g`.
-    - Several meals in one message: one Logged paragraph per meal, each followed by a blank line, then one Assumed bullet and one Today bullet.
+    - Several meals in one message: one Logged paragraph per meal, each followed by a blank line, then the Ingredients bullets, one Assumed bullet and one Today bullet.
 
 Done when the day-file validates, the commit is pushed, and the owner has the receipt.
 
@@ -59,3 +61,9 @@ Later logs reuse `assumptions` silently and list them under "Assumed".
 ## Fixes
 
 Short replies ("oil 1 tbsp", "roti had ghee", "that was 3 roti", "it was outside") change the meal already logged: adjust `qty` and `nutrients`, or add the `(added)` fat item, or switch to the outside cache entry. Validate, commit with prefix `log` (`log: <date> <slot> fix`), and send a fresh receipt.
+
+A different ingredient ("no cashews today", "she used full-fat milk") changes this meal only:
+
+- Something extra → its own `(added)` item.
+- Something less, left out or swapped → work out the item again from its ingredients, put the difference in the item's `notes`, and remove its `foodId`, because `recompute` resets every item that has one to the cached recipe.
+- The owner says the recipe changed for good ("from now on") → correct the food entry through `resolve-food`. When past days used the old recipe, add a new entry instead and say in both `notes` from which date it applies.
