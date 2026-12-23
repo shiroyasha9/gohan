@@ -52,7 +52,7 @@ Writes only through the Fitbit sync.
 
 Read-only, no commit. Run `today` with no date.
 
-- `skipped` is true, or `meals` has at least one entry → a quiet run.
+- `skipped` is true, or `meals` has at least one entry → a quiet run. Before you end it, call `t3_thread_organize` with `action: "unsettle"` and no `threadId`: T3 Code settles a thread after a quiet run, and the owner still needs this one today.
 - Otherwise → one line: "Nothing logged yet today. A photo or a few words is enough, or say skip."
 
 ## night
